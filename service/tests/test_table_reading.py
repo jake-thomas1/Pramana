@@ -6,7 +6,7 @@ import pytest
 from powermind_rag.config import REPO_ROOT
 from powermind_rag.document import extract_pdf_text
 from powermind_rag.grounding import keep_supported
-from powermind_rag.pipeline import _supported_by_grade, _trim_generation_text
+from powermind_rag.pipeline import _local_propositions, _supported_by_grade, _trim_generation_text
 from powermind_rag.schema import RetrievedChunk
 
 DATA = REPO_ROOT / "service" / "data"
@@ -79,3 +79,15 @@ def test_best_graded_chunks_come_first():
 
 def test_table_rows_stay_on_separate_lines_for_the_model():
     assert _trim_generation_text("| a  | 1 |\n\n| b | 2 |", 100) == "| a | 1 |\n| b | 2 |"
+
+
+def test_bullets_are_stored_whole():
+    bullets = [f"• Business {index} won the Outstanding Contribution award for its work" for index in range(12)]
+    assert _local_propositions(" ".join(bullets)) == bullets
+
+
+def test_long_passages_overlap_and_keep_every_word():
+    words = [f"word{index}" for index in range(200)]
+    passages = [passage.split() for passage in _local_propositions(" ".join(words))]
+    assert all(left[-20:] == right[:20] for left, right in zip(passages, passages[1:]))
+    assert passages[0][0] == "word0" and passages[-1][-1] == "word199"

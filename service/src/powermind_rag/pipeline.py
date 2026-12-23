@@ -42,6 +42,8 @@ MAX_IMAGE_GENERATION_CHARS_PER_CHUNK = 700
 MAX_TEXT_GENERATION_CHARS_PER_CHUNK = 2500
 MAX_GENERATION_TEXT_CHUNKS = 5
 MAX_ANSWER_TOKENS = 4096
+PASSAGE_OVERLAP_WORDS = 20
+SENTENCE_OR_BULLET = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])|\s+(?=[•➢▪❑]\s?\w)")
 MAX_IDENTIFIER_CHUNKS = 6
 MAX_IDENTIFIER_CONTEXT_CHUNKS = 3
 TIMING_KEYS = (
@@ -941,7 +943,7 @@ def _local_propositions(text: str) -> list[str]:
             propositions.extend(structured)
             continue
         clean = re.sub(r"\s+", " ", block).strip()
-        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", clean)
+        parts = SENTENCE_OR_BULLET.split(clean)
         for part in parts:
             part = part.strip()
             if len(part) < 20:
@@ -950,7 +952,8 @@ def _local_propositions(text: str) -> list[str]:
                 propositions.append(part)
                 continue
             words = part.split()
-            for start in range(0, len(words), 90):
+            # Passages overlap, so a name or figure at a cut is whole in one of them.
+            for start in range(0, max(1, len(words) - PASSAGE_OVERLAP_WORDS), 90 - PASSAGE_OVERLAP_WORDS):
                 chunk = " ".join(words[start : start + 90]).strip()
                 if len(chunk) >= 20:
                     propositions.append(chunk)

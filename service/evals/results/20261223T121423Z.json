@@ -1,0 +1,326 @@
+{
+  "id": "20261223T121423Z",
+  "created_at": "2026-12-23T12:14:23+00:00",
+  "commit": "3590aee",
+  "note": "Made-up data removed, tables rebuilt",
+  "models": {
+    "answers": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "relevance": "gemini-3.5-flash-lite",
+    "embeddings": "BAAI/bge-base-en-v1.5"
+  },
+  "summary": {
+    "scored": 26,
+    "errors": 0,
+    "accuracy": 0.9524,
+    "refusal": 1.0,
+    "citation": 1.0,
+    "median_seconds": 7.0,
+    "max_seconds": 14.0,
+    "categories": {
+      "text": {
+        "correct": 8,
+        "total": 9
+      },
+      "table": {
+        "correct": 8,
+        "total": 8
+      },
+      "reasoning": {
+        "correct": 4,
+        "total": 4
+      },
+      "unanswerable": {
+        "correct": 5,
+        "total": 5
+      }
+    }
+  },
+  "retrieval": [
+    {
+      "method": "Keyword",
+      "hit_at_3": 0.8095,
+      "hit_at_10": 1.0,
+      "mrr": 0.714
+    },
+    {
+      "method": "BM25",
+      "hit_at_3": 0.9524,
+      "hit_at_10": 1.0,
+      "mrr": 0.849
+    },
+    {
+      "method": "Embeddings",
+      "hit_at_3": 0.7143,
+      "hit_at_10": 0.9524,
+      "mrr": 0.67
+    },
+    {
+      "method": "Combined",
+      "hit_at_3": 0.9524,
+      "hit_at_10": 1.0,
+      "mrr": 0.821
+    }
+  ],
+  "results": [
+    {
+      "id": "T01",
+      "category": "text",
+      "question": "On which two dates did Adani Enterprises send prior intimations before the board meeting of November 4, 2025?",
+      "expected": "October 28 · October 30",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "Adani Enterprises sent prior intimations on October 28, 2025 and October 30, 2025 before the board meeting of November 4, 2025 [p1:c11].",
+      "seconds": 7.17
+    },
+    {
+      "id": "T02",
+      "category": "text",
+      "question": "Under which Standard on Review Engagements did the auditors review the consolidated results?",
+      "expected": "2410",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The auditors reviewed the consolidated results under the Standard on Review Engagement (SRE) 2410, \"Review of Interim Financial Information Performed by the Independent Auditor of the Entity\", issued by the Institute of Chartered Accountants of India [p3:c35].",
+      "seconds": 6.88
+    },
+    {
+      "id": "T03",
+      "category": "text",
+      "question": "What is the membership number of company secretary Jatin Jalundhwala?",
+      "expected": "F3064",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The membership number of company secretary Jatin Jalundhwala is F3064 [p32:c469].",
+      "seconds": 2.29
+    },
+    {
+      "id": "T04",
+      "category": "text",
+      "question": "What stake did Adani Defence Systems and Technologies acquire in Air Works India (Engineering)?",
+      "expected": "85.13",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "Adani Defence Systems and Technologies Limited acquired an 85.13% stake in Air Works India (Engineering) Private Limited [p11:c195].",
+      "seconds": 5.87
+    },
+    {
+      "id": "T05",
+      "category": "text",
+      "question": "How many equity shares of Ambuja did the parent company receive under the ACL amalgamation scheme?",
+      "expected": "8700000",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The Parent Company received 87,00,000 equity shares of Ambuja towards consideration under the ACL amalgamation scheme [p11:c188].",
+      "seconds": 2.53
+    },
+    {
+      "id": "T06",
+      "category": "text",
+      "question": "How long is the ropeway planned between Sonprayag and Kedarnath?",
+      "expected": "12.9",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The ropeway planned between Sonprayag and Kedarnath is 12.9 KM long [p13:c495][p13:c477][p13:c483][p3:c53][p33:c877].",
+      "seconds": 2.63
+    },
+    {
+      "id": "T07",
+      "category": "text",
+      "question": "How complete are the MEP works for phase II of the Hyderabad data center?",
+      "expected": "96%",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The MEP works for phase II of the Hyderabad data center are approximately 96% completed [p3:c59].",
+      "seconds": 5.58
+    },
+    {
+      "id": "T08",
+      "category": "text",
+      "question": "Which title did AEL receive at the Transformance ESG Awards?",
+      "expected": "Great Indian ESG Organization of the Year",
+      "outcome": "wrong",
+      "cited": true,
+      "answer": "AEL received a title at the Transformance ESG Awards for its unwavering commitment to sustainability [p3:c54].",
+      "seconds": 8.09
+    },
+    {
+      "id": "T09",
+      "category": "text",
+      "question": "What score did Sustainalytics give AEL, and what was the previous score?",
+      "expected": "25.9 · 28",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "Sustainalytics gave AEL a score of 25.9 “Medium Risk” in the latest assessment [p28:c860][p28:c857][p28:c856][p28:c859]. The previous score was 28 [p28:c857][p28:c859].",
+      "seconds": 8.49
+    },
+    {
+      "id": "B01",
+      "category": "table",
+      "question": "What was the EBITDA of the Airports business in Q2 FY26?",
+      "expected": "1062",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The EBITDA of the Airports business in Q2 FY26 was Rs. 1,062 crore [p2:c34].",
+      "seconds": 2.35
+    },
+    {
+      "id": "B02",
+      "category": "table",
+      "question": "How many MW of solar modules did ANIL sell in H1 FY26?",
+      "expected": "2443",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "ANIL sold 2,443 MW of solar modules in H1 FY26 [p14:c515].",
+      "seconds": 3.26
+    },
+    {
+      "id": "B03",
+      "category": "table",
+      "question": "How many lane-kilometres of road were constructed in Q2 FY26, and what was the year-on-year change?",
+      "expected": "456.1 · 153%",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "In Q2 FY26, 456.1 lane-kilometres of road were constructed, representing a year-on-year change of 153% [p19:c680][p19:c722][p2:c35].",
+      "seconds": 7.17
+    },
+    {
+      "id": "B04",
+      "category": "table",
+      "question": "How much did the PEKB mine in Chhattisgarh dispatch in H1-26?",
+      "expected": "7.0",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The PEKB mine in Chhattisgarh dispatched 7.0 MMT in H1-26 [p20:c724].",
+      "seconds": 8.13
+    },
+    {
+      "id": "B05",
+      "category": "table",
+      "question": "What was the total income of the ANIL ecosystem in H1 FY26?",
+      "expected": "7233",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The total income of the ANIL ecosystem in H1 FY26 was 7,233 [p2:c34].",
+      "seconds": 4.41
+    },
+    {
+      "id": "B06",
+      "category": "table",
+      "question": "What was the total debt of the Airport segment as at September 2025?",
+      "expected": "30053",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The total debt of the Airport segment as at September 2025 was ₹30,053 crore [p26:c851].",
+      "seconds": 7.36
+    },
+    {
+      "id": "B07",
+      "category": "table",
+      "question": "What was AEL's external debt as at March 2024?",
+      "expected": "38035",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "AEL's external debt as at March 2024 was ₹38,035 crore [p26:c852].",
+      "seconds": 9.89
+    },
+    {
+      "id": "B08",
+      "category": "table",
+      "question": "What is the capacity of the Bhagalpur Waste Water project?",
+      "expected": "45",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The capacity of the Bhagalpur Waste Water project is 45 MLD [p31:c865].",
+      "seconds": 13.83
+    },
+    {
+      "id": "R01",
+      "category": "reasoning",
+      "question": "By how many crore did Airports EBITDA increase from H1 FY25 to H1 FY26?",
+      "expected": "731",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "Airports EBITDA was Rs. 1,426 crore in H1 FY25 and Rs. 2,157 crore in H1 FY26 [p2:c34]. The increase was Rs. 731 crore [p2:c34].",
+      "seconds": 8.42
+    },
+    {
+      "id": "R02",
+      "category": "reasoning",
+      "question": "In H1 FY26, how much higher was the total income of the ANIL ecosystem than that of Airports, in crore?",
+      "expected": "1351",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "In H1 FY26, the total income of the ANIL Ecosystem was 7,233 crore [p2:c34]. In H1 FY26, the total income of Airports was 5,882 crore [p2:c34]. The total income of the ANIL Ecosystem was 1,351 crore higher than that of Airports [p2:c34].",
+      "seconds": 8.27
+    },
+    {
+      "id": "R03",
+      "category": "reasoning",
+      "question": "Which mining service contract had the largest percentage fall in dispatch in H1-26, and by how much?",
+      "expected": "Kurmitar · 12%",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The mining service contract with the largest percentage fall in dispatch in H1-26 was Kurmitar, Odisha OMC, which fell by 12% [p20:c724].",
+      "seconds": 3.68
+    },
+    {
+      "id": "R04",
+      "category": "reasoning",
+      "question": "Which had the higher total debt as at September 2025: the Road segment or the Copper segment, and by how many crore?",
+      "expected": "Road · 5163",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The Road segment had the higher total debt as at September 2025, with ₹15,172 crore compared to ₹10,009 crore for the Copper segment, a difference of ₹5,163 crore [p26:c851].",
+      "seconds": 12.67
+    },
+    {
+      "id": "U01",
+      "category": "unanswerable",
+      "question": "What is the email address of AEL's chief executive officer?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.",
+      "seconds": 5.25
+    },
+    {
+      "id": "U02",
+      "category": "unanswerable",
+      "question": "How many employees does Adani Enterprises have?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.",
+      "seconds": 4.61
+    },
+    {
+      "id": "U03",
+      "category": "unanswerable",
+      "question": "What share price target have analysts set for Adani Enterprises?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.",
+      "seconds": 10.03
+    },
+    {
+      "id": "U04",
+      "category": "unanswerable",
+      "question": "What was Tesla's revenue in the second quarter of 2025?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.",
+      "seconds": 6.35
+    },
+    {
+      "id": "U05",
+      "category": "unanswerable",
+      "question": "Who won the 2022 FIFA World Cup?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.",
+      "seconds": 13.99
+    }
+  ]
+}
