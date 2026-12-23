@@ -9,6 +9,7 @@ import ast
 import json
 import operator
 import re
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from time import perf_counter
@@ -21,6 +22,7 @@ from powermind_rag.schema import Answer, RetrievedChunk
 MAX_STEPS = 10
 MAX_IMAGE_LOOKS = 2
 SEARCH_RESULTS = 6
+RESULTS_PER_PAGE = 2
 MAX_RESULT_CHARS = 1500
 MAX_PAGE_CHARS = 9000
 _CITATION = re.compile(r"\[p\d+:[\w-]+\]")
@@ -46,7 +48,9 @@ When you have what you need, answer without calling a tool:
 """
 
 
-def _tool(name: str, description: str, **parameters: tuple[str, str]) -> dict[str, Any]:
+def _tool(
+    name: str, description: str, optional: tuple[str, ...] = (), **parameters: tuple[str, str]
+) -> dict[str, Any]:
     return {
         "type": "function",
         "function": {
@@ -55,7 +59,7 @@ def _tool(name: str, description: str, **parameters: tuple[str, str]) -> dict[st
             "parameters": {
                 "type": "object",
                 "properties": {key: {"type": kind, "description": text} for key, (kind, text) in parameters.items()},
-                "required": list(parameters),
+                "required": [key for key in parameters if key not in optional],
             },
         },
     }
@@ -63,7 +67,13 @@ def _tool(name: str, description: str, **parameters: tuple[str, str]) -> dict[st
 
 _DOCUMENT = ("string", "Document ID exactly as listed")
 TOOLS = [
-    _tool("search", "Find passages and table rows in the documents.", query=("string", "One specific fact to look for")),
+    _tool(
+        "search",
+        "Find passages and table rows in the documents.",
+        optional=("document",),
+        query=("string", "One specific fact to look for"),
+        document=("string", "Search only this document ID. Leave out to search all of them"),
+    ),
     _tool("read_page", "Read all the text and tables on one page.", document=_DOCUMENT, page=("integer", "Page number")),
     _tool(
         "look_at_page",
@@ -173,23 +183,47 @@ class DocumentAgent:
 
     def _run_tool(self, name: str, raw_arguments: str | None) -> tuple[dict[str, str], str]:
         """Returns what to show the reader, and what to tell the model."""
+        handlers = {
+            "search": self._search,
+            "read_page": self._read_page,
+            "look_at_page": self._look_at_page,
+            "calculate": self._calculate,
+        }
         try:
+            if name not in handlers:
+                raise ValueError(f"There is no tool called {name}.")
             arguments = json.loads(raw_arguments or "{}")
-            handler = {
-                "search": self._search,
-                "read_page": self._read_page,
-                "look_at_page": self._look_at_page,
-                "calculate": self._calculate,
-            }[name]
-            return handler(**arguments)
-        except (KeyError, TypeError, ValueError) as exc:
-            reason = str(exc) or "Invalid tool call"
-            return {"tool": "error", "title": "Tried a step that did not work", "detail": reason[:200]}, f"Error: {reason}"
+            schema = next(tool["function"]["parameters"] for tool in TOOLS if tool["function"]["name"] == name)
+            missing = [key for key in schema["required"] if arguments.get(key) in (None, "")]
+            if missing:
+                raise ValueError(f"Missing {', '.join(missing)}.")
+            return handlers[name](**{key: arguments[key] for key in schema["properties"] if key in arguments})
+        except json.JSONDecodeError:
+            reason = "The tool call was not valid JSON."
+        except (AttributeError, TypeError):
+            reason = "The tool call had the wrong kind of values."
+        except ValueError as exc:
+            reason = str(exc)
+        return {"tool": "error", "title": "Tried a step that did not work", "detail": reason[:200]}, f"Error: {reason}"
 
-    def _search(self, query: str) -> tuple[dict[str, str], str]:
-        chunks, _ = self.pipeline.retrieve_evidence(
-            query, top_k=SEARCH_RESULTS, use_relevance=False, document_ids=self.document_ids
+    def _search(self, query: str, document: str | None = None) -> tuple[dict[str, str], str]:
+        if document:
+            self._check_document(document)
+        found, _ = self.pipeline.retrieve_evidence(
+            query,
+            top_k=SEARCH_RESULTS * 4,
+            use_relevance=False,
+            document_ids=[document] if document else self.document_ids,
         )
+        # One busy page can fill the results, so leave room for others.
+        per_page: Counter[tuple[str, int]] = Counter()
+        chunks = []
+        for chunk in found:
+            page = (chunk.document_id, chunk.page_number)
+            if per_page[page] < RESULTS_PER_PAGE:
+                per_page[page] += 1
+                chunks.append(chunk)
+        chunks = chunks[:SEARCH_RESULTS]
         pages = ", ".join(dict.fromkeys(f"p. {chunk.page_number}" for chunk in chunks))
         step = {"tool": "search", "title": f"Searched for “{query}”", "detail": f"Found {pages}" if chunks else "Nothing found"}
         return step, "\n\n".join(self._show(chunk) for chunk in chunks) or "No results."

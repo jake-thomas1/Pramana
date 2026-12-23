@@ -103,7 +103,21 @@ def test_bad_tool_calls_are_reported_to_the_model(make_agent):
     broken = {"content": None, "tool_calls": [{"id": "1", "function": {"name": "search", "arguments": "{oops"}}]}
     agent, llm = make_agent(broken, _call("delete_everything"), {"content": "Not found in the document."})
     steps, _ = _finish(agent)
-    assert [step["tool"] for step in steps] == ["error", "error"]
+    assert [step["detail"] for step in steps] == [
+        "The tool call was not valid JSON.",
+        "There is no tool called delete_everything.",
+    ]
+
+
+def test_search_can_name_a_document_and_ignores_unknown_options(make_agent):
+    agent, _ = make_agent(
+        _call("search", query="Airports", document="report", limit=3),
+        _call("search", query="Airports", document="private"),
+        _call("search"),
+        {"content": "Not found in the document."},
+    )
+    steps, _ = _finish(agent)
+    assert [step["tool"] for step in steps] == ["search", "error", "error"]
 
 
 @pytest.mark.parametrize(("expression", "result"), [("(2,157 - 1426) / 1426 * 100", 51.262), ("-5 + 2 * 3", 1)])
