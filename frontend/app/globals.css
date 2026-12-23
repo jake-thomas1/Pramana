@@ -2,52 +2,82 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  @apply border-border;
+:root {
+  color-scheme: light;
+  --canvas: 245 247 245;
+  --panel: 255 255 255;
+  --raised: 236 240 237;
+  --line: 217 224 219;
+  --ink: 22 33 28;
+  --muted: 87 102 94;
+  --accent: 28 92 72;
+  --on-accent: 255 255 255;
+  --cite: 133 88 14;
+  --danger: 176 42 48;
 }
 
-body {
-  background-color: #1f2229;
-  color: #f3f4f6;
-  transition: background-color 180ms ease, color 180ms ease;
+html.dark {
+  color-scheme: dark;
+  --canvas: 15 20 18;
+  --panel: 21 28 25;
+  --raised: 31 40 36;
+  --line: 45 57 51;
+  --ink: 232 238 234;
+  --muted: 155 170 162;
+  --accent: 126 199 170;
+  --on-accent: 12 26 20;
+  --cite: 222 182 110;
+  --danger: 244 138 138;
 }
 
-html.dark body {
-  background-color: #1f2229;
-  background-image:
-    radial-gradient(circle at top left, rgba(74, 93, 215, 0.18), transparent 28%),
-    radial-gradient(circle at top right, rgba(185, 167, 255, 0.1), transparent 26%),
-    linear-gradient(180deg, #1f2229 0%, #1b1e24 100%);
-  color: #f3f4f6;
+@layer base {
+  * {
+    @apply border-line;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line)) transparent;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-canvas;
+  }
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+@layer components {
+  .icon-button {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-ink;
+  }
+
+  .answer {
+    @apply prose max-w-none text-[0.975rem] leading-7;
+    --tw-prose-body: rgb(var(--ink));
+    --tw-prose-headings: rgb(var(--ink));
+    --tw-prose-bold: rgb(var(--ink));
+    --tw-prose-bullets: rgb(var(--accent));
+    --tw-prose-counters: rgb(var(--muted));
+    --tw-prose-links: rgb(var(--accent));
+    --tw-prose-code: rgb(var(--ink));
+    --tw-prose-quotes: rgb(var(--muted));
+    --tw-prose-quote-borders: rgb(var(--line));
+    --tw-prose-hr: rgb(var(--line));
+    --tw-prose-th-borders: rgb(var(--line));
+    --tw-prose-td-borders: rgb(var(--line));
+    --tw-prose-pre-bg: rgb(var(--raised));
+    --tw-prose-pre-code: rgb(var(--ink));
+  }
+
+  .answer > :first-child { margin-top: 0; }
+  .answer > :last-child { margin-bottom: 0; }
+  .answer :is(h1, h2, h3) { @apply mb-2 mt-6 font-serif text-xl font-semibold; }
+  .answer :is(li, li p) { @apply my-1; }
 }
 
-::-webkit-scrollbar-track {
-  @apply bg-[#262a31];
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
-
-html.dark ::-webkit-scrollbar-track {
-  background: #262a31;
-}
-
-::-webkit-scrollbar-thumb {
-  @apply bg-[#4a4f59] rounded-full;
-}
-
-html.dark ::-webkit-scrollbar-thumb {
-  background: #4a4f59;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-[#5a606c];
-}
-
-html.dark ::-webkit-scrollbar-thumb:hover {
-  background: #5a606c;
-}
-

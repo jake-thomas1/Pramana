@@ -1,33 +1,30 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronDown, FilePlus2, FileText, MessageSquare, Plus, Search, Square, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertCircle, Check, Eye, FilePlus2, Loader2, PanelLeftClose, Search, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import type { ChatHistoryItem, UploadedSource } from '@/app/page'
 
 interface SourcesPanelProps {
   sources: UploadedSource[]
-  allSources: UploadedSource[]
   onSourcesChange: React.Dispatch<React.SetStateAction<UploadedSource[]>>
-  searchTerm: string
-  onSearchTermChange: (value: string) => void
-  onSelectedSourceIdsChange: (ids: string[]) => void
-  onPreviewSourceChange: (source: UploadedSource) => void
+  selectedSourceIds: string[]
+  onSelectedSourceIdsChange: React.Dispatch<React.SetStateAction<string[]>>
+  onPreviewSource: (source: UploadedSource) => void
   chatHistory: ChatHistoryItem[]
   activeChatId: string | null
-  onNewChat: () => void
   onSelectChat: (chatId: string) => void
   onDeleteChat: (chatId: string) => void
-  width: number
-  onResizeStart: () => void
+  onClose: () => void
 }
 
 const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 Bytes'
-  const k = 1024
-  const sizes = ['Bytes', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${Math.round((bytes / Math.pow(k, i)) * 100) / 100} ${sizes[i]}`
+  if (bytes === 0) return '0 KB'
+  return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
+
+const formatChatTime = (value: string) =>
+  new Date(value).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 // Removing a source only hides it here; the ingested document stays on the backend.
 const HIDDEN_SOURCES_STORAGE_KEY = 'powermind-hidden-sources'
@@ -41,42 +38,29 @@ const readHiddenSourceIds = (): string[] => {
 }
 
 const POLL_INTERVAL_MS = 3000
+const ACCEPTED_FILE = /\.(pdf|txt|docx)$/i
 
 export default function SourcesPanel({
   sources,
-  allSources,
   onSourcesChange,
-  searchTerm,
-  onSearchTermChange,
+  selectedSourceIds,
   onSelectedSourceIdsChange,
-  onPreviewSourceChange,
+  onPreviewSource,
   chatHistory,
   activeChatId,
-  onNewChat,
   onSelectChat,
   onDeleteChat,
-  width,
-  onResizeStart,
+  onClose,
 }: SourcesPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [selectedSourceIds, setSelectedSourceIds] = useState<string[]>(() =>
-    allSources.length > 0 ? [allSources[0].id] : []
-  )
+  const [searchTerm, setSearchTerm] = useState('')
+  const [isDragging, setIsDragging] = useState(false)
 
-  const selectedCount = selectedSourceIds.length
-  const allVisibleSelected = sources.length > 0 && sources.every((source) => selectedSourceIds.includes(source.id))
-
-  const displayedSources = useMemo(() => sources, [sources])
-
-  useEffect(() => {
-    onSelectedSourceIdsChange(selectedSourceIds)
-  }, [onSelectedSourceIdsChange, selectedSourceIds])
-
-  useEffect(() => {
-    if (allSources.length > 0 && selectedSourceIds.length === 0) {
-      setSelectedSourceIds([allSources[0].id])
-    }
-  }, [allSources, selectedSourceIds.length])
+  const term = searchTerm.trim().toLowerCase()
+  const visibleSources = sources.filter((source) => source.name.toLowerCase().includes(term))
+  const selectedCount = sources.filter((source) => selectedSourceIds.includes(source.id)).length
+  const allVisibleSelected =
+    visibleSources.length > 0 && visibleSources.every((source) => selectedSourceIds.includes(source.id))
 
   const refreshSources = useCallback(async () => {
     const response = await fetch('/api/upload').catch(() => null)
@@ -85,27 +69,36 @@ export default function SourcesPanel({
     const hidden = readHiddenSourceIds()
     const uploaded = ((await response.json()) as UploadedSource[]).filter((source) => !hidden.includes(source.id))
     const uploadedIds = new Set(uploaded.map((source) => source.id))
-    onSourcesChange((currentSources) => [
-      ...currentSources.filter((source) => !uploadedIds.has(source.id)),
-      ...uploaded,
-    ])
+    onSourcesChange((current) => [...current.filter((source) => !uploadedIds.has(source.id)), ...uploaded])
   }, [onSourcesChange])
 
   useEffect(() => {
     refreshSources()
   }, [refreshSources])
 
-  const isIngesting = allSources.some((source) => source.status === 'uploading')
+  const isIngesting = sources.some((source) => source.status === 'uploading')
   useEffect(() => {
     if (!isIngesting) return
     const timer = window.setInterval(refreshSources, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [isIngesting, refreshSources])
 
+  // Tell the user when a file they are waiting for finishes
+  const previousStatuses = useRef(new Map<string, UploadedSource['status']>())
+  useEffect(() => {
+    sources.forEach((source) => {
+      if (previousStatuses.current.get(source.id) === 'uploading') {
+        if (source.status === 'completed') toast.success(`${source.name} is ready`)
+        if (source.status === 'failed') toast.error(`${source.name} could not be read`)
+      }
+    })
+    previousStatuses.current = new Map(sources.map((source) => [source.id, source.status]))
+  }, [sources])
+
   const uploadFile = async (file: File) => {
     const temporaryId = `${file.name}-${Date.now()}-${Math.random()}`
-    onSourcesChange((currentSources) => [
-      ...currentSources,
+    onSourcesChange((current) => [
+      ...current,
       {
         id: temporaryId,
         name: file.name,
@@ -115,6 +108,8 @@ export default function SourcesPanel({
         previewUrl: URL.createObjectURL(file),
       },
     ])
+    // Questions are normally about the file just added, so stop including the sample document
+    onSelectedSourceIdsChange((current) => [...current.filter((id) => !id.startsWith('default-')), temporaryId])
 
     try {
       const body = new FormData()
@@ -125,263 +120,196 @@ export default function SourcesPanel({
 
       const saved = data as UploadedSource
       // A poll may already have added the saved entry, so drop both before adding it
-      onSourcesChange((currentSources) => [
-        ...currentSources.filter((source) => source.id !== temporaryId && source.id !== saved.id),
+      onSourcesChange((current) => [
+        ...current.filter((source) => source.id !== temporaryId && source.id !== saved.id),
         saved,
       ])
-      setSelectedSourceIds((currentSelected) => [...currentSelected, saved.id])
+      onSelectedSourceIdsChange((current) => current.map((id) => (id === temporaryId ? saved.id : id)))
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Upload failed'
-      onSourcesChange((currentSources) =>
-        currentSources.map((source) =>
-          source.id === temporaryId ? { ...source, status: 'failed', error: message } : source
-        )
+      onSourcesChange((current) =>
+        current.map((source) => (source.id === temporaryId ? { ...source, status: 'failed', error: message } : source))
       )
     }
   }
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = event.target.files
-    if (!selectedFiles?.length) return
-
-    Array.from(selectedFiles).forEach(uploadFile)
-    event.target.value = ''
+  const addFiles = (files: FileList | null) => {
+    Array.from(files ?? []).forEach((file) => {
+      if (ACCEPTED_FILE.test(file.name)) uploadFile(file)
+      else toast.error(`${file.name} is not a PDF, DOCX or TXT file`)
+    })
   }
 
   const removeSource = (id: string) => {
     window.localStorage.setItem(HIDDEN_SOURCES_STORAGE_KEY, JSON.stringify([...readHiddenSourceIds(), id]))
-    setSelectedSourceIds((currentSelected) => currentSelected.filter((sourceId) => sourceId !== id))
-    onSourcesChange((currentSources) => currentSources.filter((source) => source.id !== id))
+    onSelectedSourceIdsChange((current) => current.filter((sourceId) => sourceId !== id))
+    onSourcesChange((current) => current.filter((source) => source.id !== id))
   }
 
-  const toggleSource = (id: string) => {
-    setSelectedSourceIds((currentSelected) =>
-      currentSelected.includes(id)
-        ? currentSelected.filter((sourceId) => sourceId !== id)
-        : [...currentSelected, id]
+  const toggleSource = (id: string) =>
+    onSelectedSourceIdsChange((current) =>
+      current.includes(id) ? current.filter((sourceId) => sourceId !== id) : [...current, id]
+    )
+
+  const toggleAllVisible = () => {
+    const visibleIds = visibleSources.map((source) => source.id)
+    onSelectedSourceIdsChange((current) =>
+      allVisibleSelected
+        ? current.filter((id) => !visibleIds.includes(id))
+        : Array.from(new Set([...current, ...visibleIds]))
     )
   }
 
-  const toggleAllVisibleSources = () => {
-    if (allVisibleSelected) {
-      setSelectedSourceIds((currentSelected) =>
-        currentSelected.filter((sourceId) => !sources.some((source) => source.id === sourceId))
-      )
-      return
-    }
-
-    setSelectedSourceIds((currentSelected) => {
-      const merged = new Set([...currentSelected, ...sources.map((source) => source.id)])
-      return Array.from(merged)
-    })
-  }
-
-  const openPreview = (source: UploadedSource) => {
-    onPreviewSourceChange(source)
-  }
-
-  const formatChatTime = (value: string) => {
-    return new Date(value).toLocaleString([], {
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    })
-  }
-
   return (
-    <aside
-      className="relative flex shrink-0 flex-col border-r border-[#2e323b] bg-[#22252c] text-gray-100 shadow-[inset_-1px_0_0_rgba(255,255,255,0.03)]"
-      style={{ width: `${width}px` }}
+    <div
+      className="flex h-full min-w-0 flex-col bg-panel"
+      onDragOver={(event) => {
+        event.preventDefault()
+        setIsDragging(true)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragging(false)
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        setIsDragging(false)
+        addFiles(event.dataTransfer.files)
+      }}
     >
-      <button
-        type="button"
-        aria-label="Resize sources panel"
-        onMouseDown={onResizeStart}
-        className="absolute right-0 top-0 z-20 h-full w-1 cursor-col-resize bg-transparent transition-colors hover:bg-[#5a67ff]"
-      />
-      <div className="flex items-center justify-between border-b border-[#313641] px-5 py-4">
-        <h2 className="text-xl font-medium text-gray-100">Sources</h2>
-        <button className="rounded-md p-1 text-gray-300 hover:bg-[#2d3139] hover:text-white" aria-label="Collapse sources panel">
-          <ChevronDown className="h-5 w-5 -rotate-90" />
+      <div className="flex h-16 shrink-0 items-center justify-between border-b px-5">
+        <p className="font-serif text-2xl font-semibold tracking-tight">Pramana</p>
+        <button type="button" onClick={onClose} className="icon-button" aria-label="Hide sources" title="Hide sources">
+          <PanelLeftClose className="h-[18px] w-[18px]" />
         </button>
       </div>
 
-      <div className="space-y-4 p-4">
+      <div className="space-y-3 p-4">
         <button
+          type="button"
           onClick={() => inputRef.current?.click()}
-          className="flex w-full items-center justify-center gap-3 rounded-full border border-[#3a3f49] bg-[#252930] px-4 py-4 text-base font-medium text-gray-100 transition-all hover:border-[#4a5160] hover:bg-[#2a2f37]"
+          className={`flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-muted/50 px-4 py-4 text-sm font-semibold transition-colors ${
+            isDragging ? 'border-accent bg-accent/10 text-accent' : 'hover:border-accent hover:text-accent'
+          }`}
         >
-          <FilePlus2 className="h-5 w-5 text-gray-200" />
-          Add sources
+          <FilePlus2 className="h-[18px] w-[18px]" />
+          {isDragging ? 'Drop to add' : 'Add or drop files'}
         </button>
-
-        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleFileSelect} accept=".pdf,.txt,.docx" />
-
-        <div className="rounded-3xl border border-[#353a45] bg-[#1d2127] p-4 shadow-inner">
-          <label className="flex items-start gap-3 text-gray-200">
-            <Search className="mt-1 h-5 w-5 text-gray-400" />
-            <input
-              value={searchTerm}
-              onChange={(event) => onSearchTermChange(event.target.value)}
-              placeholder="Search saved sources"
-              className="w-full bg-transparent text-lg leading-snug text-gray-200 outline-none placeholder:text-gray-400"
-            />
-          </label>
-
-          <div className="mt-4 flex items-center gap-2">
-            <button
-              onClick={toggleAllVisibleSources}
-              className="rounded-full border border-[#3a3f49] bg-[#2a2f37] px-3 py-2 text-sm font-medium text-gray-100 transition hover:bg-[#333944]"
-            >
-              {allVisibleSelected ? 'Unselect all' : 'Select all'}
-            </button>
-            <button className="rounded-full border border-[#3a3f49] bg-[#2a2f37] px-3 py-2 text-sm text-gray-100 transition hover:bg-[#333944]">
-              {selectedCount} selected
-            </button>
-            <button className="ml-auto rounded-full bg-[#3a3f49] p-3 text-gray-200 transition hover:bg-[#464d5a]" aria-label="Search sources">
-              <Search className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          className="hidden"
+          accept=".pdf,.txt,.docx"
+          onChange={(event) => {
+            addFiles(event.target.files)
+            event.target.value = ''
+          }}
+        />
+        <label className="flex items-center gap-2 rounded-xl bg-raised px-3 py-2 text-sm">
+          <Search className="h-4 w-4 shrink-0 text-muted" />
+          <input
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Find a file"
+            aria-label="Find a file"
+            className="w-full bg-transparent placeholder:text-muted focus-visible:ring-0 focus-visible:ring-offset-0"
+          />
+        </label>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 pb-5">
-        {displayedSources.length > 0 ? (
-          <div className="space-y-3">
-            {displayedSources.map((source) => (
-              <div
-                key={source.id}
-                className={`rounded-2xl border p-4 transition-colors ${
-                  selectedSourceIds.includes(source.id)
-                    ? 'border-[#5563ff] bg-[#292e38] shadow-[0_0_0_1px_rgba(85,99,255,0.4)]'
-                    : 'border-[#313641] bg-[#23272f]'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <button
-                    onClick={() => toggleSource(source.id)}
-                    className="mt-1 rounded-md p-1 text-gray-300 transition hover:bg-[#313641] hover:text-white"
-                    aria-label={selectedSourceIds.includes(source.id) ? `Unselect ${source.name}` : `Select ${source.name}`}
-                  >
-                    {selectedSourceIds.includes(source.id) ? <Check className="h-5 w-5" /> : <Square className="h-5 w-5" />}
-                  </button>
-                  <div className="mt-1 flex h-9 w-9 items-center justify-center rounded-lg bg-[#2e333c]">
-                    <FileText className="h-4 w-4 text-gray-300" />
-                  </div>
-                  <div className="min-w-0 flex-1 overflow-hidden">
-                    <div className="flex min-w-0 items-center justify-between gap-3">
-                      <p className="truncate text-sm font-medium text-gray-100">{source.name}</p>
-                    </div>
-                    <p className="mt-1 break-words text-xs text-gray-400">
-                      {formatFileSize(source.size)} · {source.uploadedAt}
-                    </p>
-                    <p className="mt-2 text-xs text-gray-300">
-                      {source.status === 'completed' && 'Saved source'}
-                      {source.status === 'uploading' && 'Processing, this can take a few minutes'}
-                      {source.status === 'failed' && (
-                        <span className="break-words text-red-300">Failed: {source.error ?? 'unknown error'}</span>
-                      )}
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button
-                        onClick={() => openPreview(source)}
-                        className="min-w-0 rounded-full border border-[#3a3f49] bg-[#2a2f37] px-3 py-1.5 text-xs font-medium text-gray-100 transition hover:bg-[#333944]"
-                      >
-                        Preview
-                      </button>
-                      <button
-                        onClick={() => removeSource(source.id)}
-                        className="min-w-0 rounded-full border border-[#3a3f49] bg-[#2a2f37] px-3 py-1.5 text-xs font-medium text-gray-100 transition hover:bg-[#333944] hover:text-red-200"
-                        aria-label={`Remove ${source.name}`}
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Remove
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center px-6 text-center text-gray-400">
-            <FilePlus2 className="h-10 w-10 text-gray-500" />
-            <p className="mt-4 text-sm font-medium text-gray-300">Saved sources will appear here</p>
-            <p className="mt-2 text-sm leading-6 text-gray-400">
-              Click Add sources above to add PDFs, websites, text, videos, or audio files.
-            </p>
-          </div>
-        )}
-
-        <div className="mt-6 border-t border-[#313641] pt-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-base font-semibold text-gray-100">Chat history</h3>
-            <button
-              onClick={onNewChat}
-              className="rounded-full border border-[#3a3f49] bg-[#2a2f37] p-2 text-gray-200 transition hover:bg-[#333944]"
-              aria-label="Start new chat"
-            >
-              <Plus className="h-4 w-4" />
+      <div className="flex-1 overflow-y-auto px-3 pb-5">
+        <div className="flex items-center justify-between px-2 pb-2 text-sm">
+          <h2 className="font-semibold">Sources <span className="font-normal text-muted">({selectedCount} selected)</span></h2>
+          {visibleSources.length > 0 && (
+            <button type="button" onClick={toggleAllVisible} className="rounded text-muted transition-colors hover:text-ink">
+              {allVisibleSelected ? 'Clear' : 'Select all'}
             </button>
-          </div>
-
-          {chatHistory.length > 0 ? (
-            <div className="space-y-2">
-              {chatHistory.map((chat) => (
-                <button
-                  key={chat.id}
-                  onClick={() => onSelectChat(chat.id)}
-                  className={`group flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition-colors ${
-                    activeChatId === chat.id
-                      ? 'border-[#5563ff] bg-[#292e38] shadow-[0_0_0_1px_rgba(85,99,255,0.35)]'
-                      : 'border-[#313641] bg-[#23272f] hover:border-[#424957] hover:bg-[#292e38]'
-                  }`}
-                >
-                  <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2e333c]">
-                    <MessageSquare className="h-4 w-4 text-gray-300" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start gap-2">
-                      <p className="truncate text-sm font-medium text-gray-100">{chat.title}</p>
-                      <span className="ml-auto shrink-0 text-[11px] text-gray-500">{formatChatTime(chat.updatedAt)}</span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-gray-400">{chat.preview}</p>
-                  </div>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      onDeleteChat(chat.id)
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        onDeleteChat(chat.id)
-                      }
-                    }}
-                    className="rounded-md p-1 text-gray-500 opacity-0 transition hover:bg-[#363b45] hover:text-red-200 group-hover:opacity-100"
-                    aria-label={`Delete ${chat.title}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-[#3a3f49] bg-[#20242b] px-4 py-5 text-center">
-              <MessageSquare className="mx-auto h-8 w-8 text-gray-500" />
-              <p className="mt-3 text-sm font-medium text-gray-300">No chats yet</p>
-              <p className="mt-1 text-xs leading-5 text-gray-500">Your questions will appear here once you start chatting.</p>
-            </div>
           )}
         </div>
-      </div>
 
-    </aside>
+        {visibleSources.length === 0 && (
+          <p className="px-2 py-4 text-sm leading-6 text-muted">
+            {term ? 'No files match that name.' : 'Add a PDF, DOCX or TXT file to start asking questions.'}
+          </p>
+        )}
+
+        <ul className="space-y-1">
+          {visibleSources.map((source) => {
+            const isSelected = selectedSourceIds.includes(source.id)
+            return (
+              <li
+                key={source.id}
+                className={`group flex items-start gap-1 rounded-xl p-1 transition-colors ${isSelected ? 'bg-accent/10' : 'hover:bg-raised'}`}
+              >
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={isSelected}
+                  onClick={() => toggleSource(source.id)}
+                  className="flex min-w-0 flex-1 items-start gap-3 rounded-lg p-2 text-left"
+                >
+                  <span
+                    className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border ${
+                      isSelected ? 'border-accent bg-accent text-on-accent' : 'border-muted'
+                    }`}
+                  >
+                    {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium" title={source.name}>{source.name}</span>
+                    {source.status === 'completed' && (
+                      <span className="mt-0.5 block text-xs text-muted">{formatFileSize(source.size)} · {source.uploadedAt}</span>
+                    )}
+                    {source.status === 'uploading' && (
+                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-accent">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Reading, this can take a few minutes
+                      </span>
+                    )}
+                    {source.status === 'failed' && (
+                      <span className="mt-0.5 flex items-start gap-1.5 break-words text-xs text-danger">
+                        <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span className="line-clamp-3 min-w-0">{source.error ?? 'This file could not be read'}</span>
+                      </span>
+                    )}
+                  </span>
+                </button>
+                <span className="flex shrink-0 pt-1">
+                  <button type="button" onClick={() => onPreviewSource(source)} className="icon-button h-7 w-7" aria-label={`Preview ${source.name}`} title="Preview">
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                  <button type="button" onClick={() => removeSource(source.id)} className="icon-button h-7 w-7 hover:text-danger" aria-label={`Remove ${source.name} from the list`} title="Remove from list">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+
+        <h2 className="px-2 pb-2 pt-7 text-sm font-semibold">Chats</h2>
+        {chatHistory.length === 0 && <p className="px-2 text-sm leading-6 text-muted">Your questions will be saved here.</p>}
+        <ul className="space-y-1">
+          {chatHistory.map((chat) => (
+            <li
+              key={chat.id}
+              className={`flex items-center rounded-xl transition-colors ${activeChatId === chat.id ? 'bg-raised' : 'hover:bg-raised'}`}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectChat(chat.id)}
+                aria-current={activeChatId === chat.id || undefined}
+                className="min-w-0 flex-1 rounded-xl px-3 py-2 text-left"
+              >
+                <span className="block truncate text-sm">{chat.title}</span>
+                <span className="block text-xs text-muted">{formatChatTime(chat.updatedAt)}</span>
+              </button>
+              <button type="button" onClick={() => onDeleteChat(chat.id)} className="icon-button mr-1 h-7 w-7 hover:text-danger" aria-label={`Delete chat ${chat.title}`} title="Delete chat">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   )
 }

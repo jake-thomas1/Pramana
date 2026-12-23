@@ -412,7 +412,8 @@ class GeminiChatLLM:
         )
         with request.urlopen(req, timeout=120) as response:
             data = json.loads(response.read().decode("utf-8"))
-        return data["candidates"][0]["content"]["parts"][0].get("text", "").strip()
+        parts = data["candidates"][0]["content"]["parts"]
+        return "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
 
 
 class FallbackChatLLM:

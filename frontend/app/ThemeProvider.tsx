@@ -1,46 +1,25 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { ThemeProvider as NextThemesProvider, useTheme as useNextTheme } from 'next-themes'
+import { MotionConfig } from 'framer-motion'
+import { Toaster } from 'sonner'
 
-type Theme = 'light' | 'dark'
-
-interface ThemeContextType {
-  theme: Theme
-  toggleTheme: () => void
+function ThemedToaster() {
+  const { theme } = useTheme()
+  return <Toaster theme={theme} position="top-center" />
 }
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
-
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light')
-
-  useEffect(() => {
-    const stored = localStorage.getItem('theme') as Theme | null
-    const initial = stored || 'light'
-    setTheme(initial)
-    document.documentElement.classList.toggle('dark', initial === 'dark')
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    localStorage.setItem('theme', theme)
-  }, [theme])
-
-  const toggleTheme = () => {
-    setTheme((currentTheme) => (currentTheme === 'light' ? 'dark' : 'light'))
-  }
-
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
+    <NextThemesProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      <ThemedToaster />
+    </NextThemesProvider>
   )
 }
 
 export function useTheme() {
-  const context = useContext(ThemeContext)
-  if (!context) {
-    throw new Error('useTheme must be used within ThemeProvider')
-  }
-  return context
+  const { resolvedTheme, setTheme } = useNextTheme()
+  const theme: 'light' | 'dark' = resolvedTheme === 'dark' ? 'dark' : 'light'
+  return { theme, toggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark') }
 }

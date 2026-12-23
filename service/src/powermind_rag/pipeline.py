@@ -39,6 +39,10 @@ MAX_VISUAL_EVIDENCE_PAGES = 1
 MAX_IMAGE_FALLBACK_PAGES = 3
 MAX_IMAGE_GENERATION_CHARS_PER_CHUNK = 700
 MAX_TEXT_GENERATION_CHARS_PER_CHUNK = 2500
+MAX_GENERATION_TEXT_CHUNKS = 3
+MAX_ANSWER_TOKENS = 4096
+MAX_IDENTIFIER_CHUNKS = 6
+MAX_IDENTIFIER_CONTEXT_CHUNKS = 3
 TIMING_KEYS = (
     "storage_load",
     "query_expansion",
@@ -314,7 +318,6 @@ class MultimodalRAGPipeline:
         text_fusion_start = perf_counter()
         text_hits = reciprocal_rank_fusion([keyword_hits, bm25_hits, dense_hits], k=self.config.rrf_k)
         timings["text_rrf"] = perf_counter() - text_fusion_start
-        text_page_hints = _ranked_text_pages(text_hits, MAX_IMAGE_FALLBACK_PAGES)
         visual_start = perf_counter()
         if (
             self.config.local_only
@@ -332,6 +335,9 @@ class MultimodalRAGPipeline:
         candidates = reciprocal_rank_fusion([text_hits, visual_hits], k=self.config.rrf_k)[
             : final_top_k
         ]
+        pinned = self._identifier_evidence(query, keyword_terms, wanted)
+        candidates = _merge_pinned(pinned, candidates)
+        text_page_hints = _ranked_text_pages(_merge_pinned(pinned, text_hits), MAX_IMAGE_FALLBACK_PAGES)
         timings["final_rrf"] = perf_counter() - final_fusion_start
 
         if self.config.relevance_provider in {"none", "lexical", "local"}:
@@ -355,6 +361,7 @@ class MultimodalRAGPipeline:
                 graded = _lexical_crag_grade(query, candidates)
             timings["relevance_grading"] = perf_counter() - grade_start
         supported = [chunk for chunk, score in graded if score >= self.config.relevance_threshold]
+        supported = _merge_pinned(pinned, supported)
         if not supported:
             image_answer = self._generate_image_fallback(query, candidates)
             if image_answer.strip() != NOT_FOUND:
@@ -381,7 +388,11 @@ class MultimodalRAGPipeline:
 
         try:
             generation_start = perf_counter()
-            answer = self._generate_grounded_answer(query, text_evidence + visual_evidence)
+            answer = self._generate_grounded_answer(
+                query,
+                text_evidence + visual_evidence,
+                text_limit=len(pinned) + MAX_GENERATION_TEXT_CHUNKS,
+            )
             timings["generation"] = perf_counter() - generation_start
         except Exception as exc:
             timings["generation"] = perf_counter() - generation_start
@@ -472,6 +483,8 @@ class MultimodalRAGPipeline:
 
         final_fusion_start = perf_counter()
         candidates = reciprocal_rank_fusion([text_hits, visual_hits], k=self.config.rrf_k)[:final_top_k]
+        pinned = self._identifier_evidence(query, keyword_terms, set())
+        candidates = _merge_pinned(pinned, candidates)
         timings["final_rrf"] = perf_counter() - final_fusion_start
 
         if not use_relevance or self.config.relevance_provider in {"none", "local"}:
@@ -490,10 +503,53 @@ class MultimodalRAGPipeline:
             timings["relevance_grading"] = perf_counter() - grade_start
 
         supported = [chunk for chunk, score in graded if score >= self.config.relevance_threshold]
-        return finish(supported or candidates)
+        return finish(_merge_pinned(pinned, supported) or candidates)
 
-    def _generate_grounded_answer(self, query: str, chunks: list[RetrievedChunk]) -> str:
-        chunks = _generation_context_chunks(chunks)
+    def _identifier_evidence(
+        self, query: str, keyword_terms: list[str], document_ids: set[str]
+    ) -> list[RetrievedChunk]:
+        """Find chunks naming an exact ID from the query (roll, invoice or part number).
+
+        Rows for similar IDs look alike to the ranked searches, so exact matches are
+        pinned. Chunks from the same page that mention the other query terms come first,
+        because table headings are often stored separately from the rows they describe.
+        """
+        records = [
+            record
+            for record in self.text_index.records
+            if not document_ids or record.document_id in document_ids
+        ]
+        matches: list = []
+        for identifier in _query_identifiers(query):
+            pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(identifier)}(?![A-Za-z0-9])", re.IGNORECASE)
+            matches.extend(
+                record for record in records if record not in matches and pattern.search(record.text)
+            )
+        # An ID found all over the document does not single anything out.
+        if not matches or len(matches) > MAX_IDENTIFIER_CHUNKS:
+            return []
+        pages = {(record.document_id, record.page_number) for record in matches}
+        identifiers = {identifier.lower() for identifier in _query_identifiers(query)}
+        terms = [term.lower() for term in keyword_terms if term.lower() not in identifiers]
+        related = [
+            (sum(term in record.text.lower() for term in terms), "=" in record.text, record)
+            for record in records
+            if (record.document_id, record.page_number) in pages and record not in matches
+        ]
+        related = sorted((item for item in related if item[0]), key=lambda item: item[:2], reverse=True)
+        context = [record for _, _, record in related[:MAX_IDENTIFIER_CONTEXT_CHUNKS]]
+        return [
+            self.text_index._to_retrieved(record, rank, 1.0)
+            for rank, record in enumerate(context + matches, start=1)
+        ]
+
+    def _generate_grounded_answer(
+        self,
+        query: str,
+        chunks: list[RetrievedChunk],
+        text_limit: int = MAX_GENERATION_TEXT_CHUNKS,
+    ) -> str:
+        chunks = _generation_context_chunks(chunks, text_limit)
         image_paths = [
             Path(path)
             for chunk in chunks
@@ -509,6 +565,7 @@ class MultimodalRAGPipeline:
         ]
         user = f"""
 Answer the query using ONLY the retrieved context below.
+Write in clear, complete sentences that name what each value is, never a bare number.
 Search deeply across every retrieved chunk for the exact entities, labels, and numbers requested by the query.
 Preserve the document's visible structure: headings as headings, table data as markdown tables, bullets as bullets, and chart/infographic values as labeled bullet points.
 Include every relevant value, unit, currency symbol, percentage, sign, period, footnote marker, and comparison exactly as shown.
@@ -538,7 +595,7 @@ RETRIEVED CONTEXT:
                 ),
                 user=user,
                 image_paths=image_paths[:MAX_VISUAL_EVIDENCE_PAGES],
-                max_new_tokens=512,
+                max_new_tokens=MAX_ANSWER_TOKENS,
             )
         generator = self._generation_llm()
         return generator.generate(
@@ -548,7 +605,7 @@ RETRIEVED CONTEXT:
                 "Never guess or smooth numbers."
             ),
             user=user,
-            max_new_tokens=512,
+            max_new_tokens=MAX_ANSWER_TOKENS,
         )
 
     def _generate_image_fallback(self, query: str, chunks: list[RetrievedChunk]) -> str:
@@ -579,7 +636,7 @@ QUERY:
             ),
             user=user,
             image_paths=image_paths,
-            max_new_tokens=512,
+            max_new_tokens=MAX_ANSWER_TOKENS,
         )
 
     def _can_generate_from_images(self) -> bool:
@@ -1132,10 +1189,31 @@ def _related_visual_evidence(
     return visuals[:limit]
 
 
-def _generation_context_chunks(chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
+def _query_identifiers(query: str) -> list[str]:
+    """Tokens mixing letters with 3+ digits, such as AB12CD345. Periods like Q2FY26 are not IDs."""
+    tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9/-]{4,}", query)
+    return list(
+        dict.fromkeys(
+            token
+            for token in tokens
+            if sum(char.isdigit() for char in token) >= 3
+            and any(char.isalpha() for char in token)
+            and not re.search(r"FY[-/]?\d", token, re.IGNORECASE)
+        )
+    )
+
+
+def _merge_pinned(pinned: list[RetrievedChunk], chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
+    pinned_ids = {chunk.id for chunk in pinned}
+    return pinned + [chunk for chunk in chunks if chunk.id not in pinned_ids]
+
+
+def _generation_context_chunks(
+    chunks: list[RetrievedChunk], text_limit: int = MAX_GENERATION_TEXT_CHUNKS
+) -> list[RetrievedChunk]:
     text_chunks = [chunk for chunk in chunks if chunk.modality == "text"]
     image_chunks = [chunk for chunk in chunks if chunk.modality == "image"]
-    return text_chunks[:3] + image_chunks[:MAX_VISUAL_EVIDENCE_PAGES]
+    return text_chunks[:text_limit] + image_chunks[:MAX_VISUAL_EVIDENCE_PAGES]
 
 
 def _trim_generation_text(text: str, limit: int) -> str:

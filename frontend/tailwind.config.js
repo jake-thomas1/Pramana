@@ -7,7 +7,18 @@ module.exports = {
   darkMode: 'class',
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Instrument Sans Variable"', 'system-ui', 'sans-serif'],
+        serif: ['"Source Serif 4 Variable"', 'Georgia', 'serif'],
+      },
       colors: {
+        // App palette: values live in globals.css and switch with the theme
+        ...Object.fromEntries(
+          ['canvas', 'panel', 'raised', 'line', 'ink', 'muted', 'accent', 'on-accent', 'cite', 'danger'].map((name) => [
+            name,
+            `rgb(var(--${name}) / <alpha-value>)`,
+          ])
+        ),
         // Light theme colors
         background: {
           light: '#ffffff',
@@ -54,5 +65,5 @@ module.exports = {
       },
     },
   },
-  plugins: [],
+  plugins: [require('@tailwindcss/typography')],
 }

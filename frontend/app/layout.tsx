@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
+import '@fontsource-variable/instrument-sans'
+import '@fontsource-variable/source-serif-4'
 import './globals.css'
 import { ThemeProvider } from '@/app/ThemeProvider'
 
 export const metadata: Metadata = {
   title: 'Pramana - RAG Assistant',
-  description: 'Retrieve and Generate intelligent responses with your documents',
+  description: 'Ask questions about your documents and check every answer against its source page',
 }
 
 export default function RootLayout({
@@ -14,7 +16,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="bg-[#f5efe4] text-gray-900 antialiased transition-colors dark:bg-[#0b1220] dark:text-gray-100">
+      <body>
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

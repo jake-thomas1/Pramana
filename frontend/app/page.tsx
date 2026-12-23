@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { X } from 'lucide-react'
+import { toast } from 'sonner'
 import ChatInterface from '@/components/ChatInterface'
 import SourcesPanel from '@/components/SourcesPanel'
 
@@ -15,12 +17,21 @@ export interface UploadedSource {
   error?: string
 }
 
+export interface Citation {
+  documentId: string
+  name: string
+  page: number
+  labels: string[]
+}
+
 export interface StoredChatMessage {
   id: string
   type: 'user' | 'assistant'
   content: string
   timestamp: string
+  citations?: Citation[]
   sources?: string[]
+  isError?: boolean
 }
 
 export interface ChatHistoryItem {
@@ -49,14 +60,15 @@ const emptyChatMessages: StoredChatMessage[] = []
 
 export default function Home() {
   const [sources, setSources] = useState<UploadedSource[]>(defaultSources)
-  const [searchTerm, setSearchTerm] = useState('')
   const [selectedSourceIds, setSelectedSourceIds] = useState<string[]>([defaultSources[0].id])
   const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([])
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
   const [chatDraftKey, setChatDraftKey] = useState(0)
-  const [sourcesWidth, setSourcesWidth] = useState(380)
+  const [isSourcesOpen, setIsSourcesOpen] = useState(true)
+  const [sourcesWidth, setSourcesWidth] = useState(340)
   const [isResizingSources, setIsResizingSources] = useState(false)
   const [previewSource, setPreviewSource] = useState<UploadedSource | null>(null)
+  const [previewPage, setPreviewPage] = useState(1)
   const [previewWidth, setPreviewWidth] = useState(480)
   const [isResizingPreview, setIsResizingPreview] = useState(false)
 
@@ -65,13 +77,26 @@ export default function Home() {
     [selectedSourceIds, sources]
   )
 
-  const filteredSources = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase()
-    if (!term) return sources
+  useEffect(() => {
+    // Phones start on the chat; the sources open over it
+    if (window.innerWidth < 768) setIsSourcesOpen(false)
+  }, [])
 
-    return sources.filter((source) => source.name.toLowerCase().includes(term))
-  }, [searchTerm, sources]
-)
+  const closeSourcesOnPhone = () => {
+    if (window.innerWidth < 768) setIsSourcesOpen(false)
+  }
+
+  const openPreview = (source: UploadedSource, page = 1) => {
+    setPreviewSource(source)
+    setPreviewPage(page)
+    closeSourcesOnPhone()
+  }
+
+  const openCitation = (documentId: string, page: number) => {
+    const source = sources.find((item) => item.documentId === documentId)
+    if (source) openPreview(source, page)
+    else toast.info('That file is no longer in your sources')
+  }
 
   const activeChat = useMemo(
     () => chatHistory.find((chat) => chat.id === activeChatId) ?? null,
@@ -131,6 +156,7 @@ export default function Home() {
   const selectChat = (chatId: string) => {
     setActiveChatId(chatId)
     setChatDraftKey((currentKey) => currentKey + 1)
+    closeSourcesOnPhone()
   }
 
   const deleteChat = (chatId: string) => {
@@ -144,7 +170,7 @@ export default function Home() {
     if (!isResizingSources) return
 
     const handleMouseMove = (event: MouseEvent) => {
-      setSourcesWidth(Math.min(620, Math.max(300, event.clientX)))
+      setSourcesWidth(Math.min(520, Math.max(280, event.clientX)))
     }
 
     const handleMouseUp = () => {
@@ -191,70 +217,78 @@ export default function Home() {
     }
   }, [previewSource])
 
+  const isResizing = isResizingSources || isResizingPreview
+
   return (
-    <div className="flex h-screen overflow-hidden bg-[#1f2229] text-gray-100">
-      <SourcesPanel
-        sources={filteredSources}
-        allSources={sources}
-        onSourcesChange={setSources}
-        searchTerm={searchTerm}
-        onSearchTermChange={setSearchTerm}
-        onSelectedSourceIdsChange={setSelectedSourceIds}
-        onPreviewSourceChange={setPreviewSource}
-        chatHistory={chatHistory}
-        activeChatId={activeChatId}
-        onNewChat={startNewChat}
-        onSelectChat={selectChat}
-        onDeleteChat={deleteChat}
-        width={sourcesWidth}
-        onResizeStart={() => setIsResizingSources(true)}
-      />
-      <div className="flex min-w-0 flex-1">
-        <div className="min-w-0 flex-1">
-          <ChatInterface
-            key={chatDraftKey}
-            selectedSources={selectedSources}
-            initialMessages={activeChat?.messages ?? emptyChatMessages}
-            onNewChat={startNewChat}
-            onMessagesChange={handleChatMessagesChange}
+    <div className="flex h-dvh overflow-hidden">
+      {isSourcesOpen && (
+        <button
+          type="button"
+          aria-label="Close sources"
+          onClick={() => setIsSourcesOpen(false)}
+          className="fixed inset-0 z-20 bg-black/50 md:hidden"
+        />
+      )}
+      {/* Hidden rather than unmounted, so uploads keep being tracked */}
+      <aside
+        className={`${isSourcesOpen ? 'block' : 'hidden'} fixed inset-y-0 left-0 z-30 max-w-[88vw] shrink-0 border-r md:relative md:z-auto`}
+        style={{ width: `${sourcesWidth}px` }}
+      >
+        <SourcesPanel
+          sources={sources}
+          onSourcesChange={setSources}
+          selectedSourceIds={selectedSourceIds}
+          onSelectedSourceIdsChange={setSelectedSourceIds}
+          onPreviewSource={openPreview}
+          chatHistory={chatHistory}
+          activeChatId={activeChatId}
+          onSelectChat={selectChat}
+          onDeleteChat={deleteChat}
+          onClose={() => setIsSourcesOpen(false)}
+        />
+        <div
+          onMouseDown={() => setIsResizingSources(true)}
+          className="absolute -right-0.5 top-0 z-10 hidden h-full w-1 cursor-col-resize transition-colors hover:bg-accent md:block"
+        />
+      </aside>
+
+      <main className="min-w-0 flex-1">
+        <ChatInterface
+          key={chatDraftKey}
+          selectedSources={selectedSources}
+          initialMessages={activeChat?.messages ?? emptyChatMessages}
+          isSourcesOpen={isSourcesOpen}
+          onOpenSources={() => setIsSourcesOpen(true)}
+          onOpenCitation={openCitation}
+          onNewChat={startNewChat}
+          onMessagesChange={handleChatMessagesChange}
+        />
+      </main>
+
+      {previewSource && (
+        <aside
+          className="fixed inset-0 z-30 flex flex-col bg-panel lg:relative lg:inset-auto lg:z-auto lg:w-[var(--preview-width)] lg:shrink-0 lg:border-l"
+          style={{ '--preview-width': `${previewWidth}px` } as React.CSSProperties}
+        >
+          <div
+            onMouseDown={() => setIsResizingPreview(true)}
+            className="absolute -left-0.5 top-0 z-10 hidden h-full w-1 cursor-col-resize transition-colors hover:bg-accent lg:block"
           />
-        </div>
-
-        {previewSource && (
-          <aside
-            className="relative flex h-full flex-col border-l border-[#2e323b] bg-[#181b21] shadow-[-1px_0_0_rgba(255,255,255,0.04)]"
-            style={{ width: `${previewWidth}px` }}
-          >
-            <button
-              type="button"
-              aria-label="Resize preview pane"
-              onMouseDown={() => setIsResizingPreview(true)}
-              className="absolute left-0 top-0 h-full w-1 cursor-col-resize bg-transparent transition-colors hover:bg-[#5a67ff]"
-            />
-
-            <div className="flex items-center justify-between border-b border-[#313641] px-5 py-4 pl-6">
-              <div className="min-w-0 pr-4">
-                <p className="truncate text-base font-semibold text-gray-100">PDF Preview</p>
-                <p className="truncate text-sm text-gray-400">{previewSource.name}</p>
-              </div>
-              <button
-                onClick={() => setPreviewSource(null)}
-                className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#3a3f49] bg-[#2a2f37] px-4 py-2 text-sm text-gray-100 transition hover:bg-[#333944]"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="flex-1 bg-[#111319] p-4 pl-6">
-              <iframe
-                title={previewSource.name}
-                src={previewSource.previewUrl ?? `/api/preview/${previewSource.id}`}
-                className="h-full w-full rounded-[22px] border border-[#313641] bg-white"
-              />
-            </div>
-          </aside>
-        )}
-      </div>
+          <div className="flex h-16 shrink-0 items-center gap-3 border-b px-5">
+            <p className="min-w-0 flex-1 truncate text-sm font-medium" title={previewSource.name}>{previewSource.name}</p>
+            <button type="button" onClick={() => setPreviewSource(null)} className="icon-button" aria-label="Close preview" title="Close preview">
+              <X className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+          {/* The key reloads the PDF viewer, which only reads #page when it opens */}
+          <iframe
+            key={`${previewSource.id}-${previewPage}`}
+            title={previewSource.name}
+            src={`${previewSource.previewUrl ?? `/api/preview/${previewSource.id}`}#page=${previewPage}`}
+            className={`w-full flex-1 bg-white ${isResizing ? 'pointer-events-none' : ''}`}
+          />
+        </aside>
+      )}
     </div>
   )
 }
