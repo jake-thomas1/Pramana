@@ -6,7 +6,7 @@ const pillars = [
     icon: Search,
     title: 'Stop searching through files manually',
     description:
-      'Teams waste time hunting across PDFs, notes, and presentations. PowerMind is built to turn that scattered content into instant answers.',
+      'Teams waste time hunting across PDFs, notes, and presentations. Pramana is built to turn that scattered content into instant answers.',
   },
   {
     icon: Layers3,
@@ -46,7 +46,7 @@ export default function WhyPage() {
               <Brain className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-800 dark:text-blue-200">PowerMind</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-800 dark:text-blue-200">Pramana</p>
               <p className="text-sm text-gray-600 dark:text-blue-100/70">Why we built this product</p>
             </div>
           </div>
@@ -69,11 +69,11 @@ export default function WhyPage() {
 
             <div className="space-y-5">
               <h1 className="max-w-3xl text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-50 sm:text-6xl">
-                We built PowerMind so people can ask questions, not hunt for answers.
+                We built Pramana so people can ask questions, not hunt for answers.
               </h1>
               <p className="max-w-2xl text-lg leading-8 text-gray-600 dark:text-blue-100/75">
                 The product exists to remove the friction between information and action. Instead of manually opening PDFs,
-                checking decks, and cross-referencing notes, PowerMind brings the right context forward in one place.
+                checking decks, and cross-referencing notes, Pramana brings the right context forward in one place.
               </p>
             </div>
 

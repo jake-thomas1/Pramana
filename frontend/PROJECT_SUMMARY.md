@@ -1,4 +1,4 @@
-# PowerMind - Project Summary
+# Pramana - Project Summary
 
 A clean, minimal, and production-ready RAG (Retrieval-Augmented Generation) frontend template built with Next.js, React, TypeScript, and Tailwind CSS.
 
@@ -388,7 +388,7 @@ MIT - Free to use for any purpose
 
 ## 🎉 Summary
 
-PowerMind is a **complete, production-ready RAG frontend template** with:
+Pramana is a **complete, production-ready RAG frontend template** with:
 - 🎨 Beautiful dark-mode design
 - ⚡ Fast and responsive performance
 - 🔧 Easy customization

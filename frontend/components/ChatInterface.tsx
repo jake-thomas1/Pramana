@@ -45,7 +45,7 @@ const describeSources = (
 const greetingMessage: Message = {
   id: '1',
   type: 'assistant',
-  content: 'Hello! I\'m PowerMind, your RAG assistant. Upload documents first, then ask me questions about them.',
+  content: 'Hello! I\'m Pramana, your RAG assistant. Upload documents first, then ask me questions about them.',
   timestamp: new Date(),
 }
 

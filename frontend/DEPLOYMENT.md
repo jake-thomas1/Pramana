@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This guide covers deploying PowerMind to various platforms.
+This guide covers deploying Pramana to various platforms.
 
 ## Prerequisites
 

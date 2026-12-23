@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-Get PowerMind running in 5 minutes!
+Get Pramana running in 5 minutes!
 
 ## 1. Prerequisites
 

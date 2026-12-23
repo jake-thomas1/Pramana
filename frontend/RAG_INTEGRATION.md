@@ -1,11 +1,11 @@
 # RAG Backend Integration Guide
 
-This guide explains how to integrate PowerMind frontend with your RAG (Retrieval-Augmented Generation) backend.
+This guide explains how to integrate Pramana frontend with your RAG (Retrieval-Augmented Generation) backend.
 
 ## Architecture Overview
 
 ```
-Client (PowerMind Frontend)
+Client (Pramana Frontend)
     ↓
     ├─→ /api/chat (Next.js API Route)
     │   ↓

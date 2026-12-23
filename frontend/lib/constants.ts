@@ -3,7 +3,7 @@
  */
 
 export const APP_CONFIG = {
-  name: 'PowerMind',
+  name: 'Pramana',
   description: 'Retrieve and Generate intelligent responses with your documents',
   version: '0.1.0',
 }
@@ -32,7 +32,7 @@ export const COLORS = {
 }
 
 export const MESSAGES = {
-  welcome: 'Hello! I\'m PowerMind, your RAG assistant. Upload documents first, then ask me questions about them.',
+  welcome: 'Hello! I\'m Pramana, your RAG assistant. Upload documents first, then ask me questions about them.',
   noDocuments: 'No documents uploaded yet. Upload your first document to get started.',
   uploadSuccess: 'File uploaded successfully!',
   uploadError: 'Failed to upload file. Please try again.',

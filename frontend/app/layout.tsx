@@ -3,7 +3,7 @@ import './globals.css'
 import { ThemeProvider } from '@/app/ThemeProvider'
 
 export const metadata: Metadata = {
-  title: 'PowerMind - RAG Assistant',
+  title: 'Pramana - RAG Assistant',
   description: 'Retrieve and Generate intelligent responses with your documents',
 }
 

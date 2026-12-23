@@ -194,7 +194,7 @@ export default function FileUploadSection() {
           <div className="mt-12 p-8 bg-[#fbf6ec] dark:bg-[#10192c] rounded-lg border border-[#e0d3c1] dark:border-[#22314f] text-center shadow-sm dark:shadow-[0_8px_24px_rgba(2,6,23,0.22)]">
             <File className="w-12 h-12 mx-auto mb-4 text-gray-400 dark:text-[#60a5fa]" />
             <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-100 mb-2">No documents uploaded yet</h3>
-            <p className="text-gray-600 dark:text-blue-100/70">Upload your first document to get started with PowerMind</p>
+            <p className="text-gray-600 dark:text-blue-100/70">Upload your first document to get started with Pramana</p>
           </div>
         )}
       </div>

@@ -16,7 +16,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
             <FileText className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">PowerMind</h1>
+            <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Pramana</h1>
             <p className="text-xs text-gray-600 dark:text-gray-400">RAG Assistant</p>
           </div>
         </div>
