@@ -152,8 +152,9 @@ class DocumentAgent:
         ]
         # 100 turns up in every percentage calculation.
         self.known_numbers |= stated_numbers(question) | {"100"}
-        pages = load_pages(self.pipeline.config.storage_dir, self.pipeline.text_records, self.document_ids)
-        whole = answer_from_every_page(self.pipeline._generation_llm(), question, pages)
+        storage_dir = self.pipeline.config.storage_dir
+        pages = load_pages(storage_dir, self.pipeline.text_records, self.document_ids)
+        whole = answer_from_every_page(self.pipeline._generation_llm(), question, pages, storage_dir)
         if whole is not None:
             yield {"type": "step", "tool": "read_page", "title": f"Read all {len(pages)} pages", "detail": "This question needs the whole document"}
             timings = {"total": perf_counter() - started, "steps": 1}

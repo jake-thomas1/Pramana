@@ -383,7 +383,7 @@ export default function ChatInterface({
                 ? `Still reading ${getSelectionLabel(processingSources)}. Your question will be answered when it is ready.`
                 : liveSteps
                   ? 'Working out the next step…'
-                  : 'Searching your files. Questions that need every page can take up to a minute…'}
+                  : 'Searching your files. Questions that need every page can take a minute or two…'}
             </p>
           )}
           <div ref={messagesEndRef} />

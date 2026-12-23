@@ -107,16 +107,31 @@ def split_tables(rows: list[Row]) -> list[list[Row]]:
         end = group[-1]
         if not headings_on_top:
             limit = groups[position + 1][0] if position + 1 < len(groups) else len(rows)
-            end = max([end, *(period for period in periods if end < period <= min(end + 3, limit - 1))])
+            end = max([end, *(period for period in periods if end < period <= min(end + MAX_GAP_ROWS + 2, limit - 1))])
         tables.append(rows[start : end + 1])
         last_end = end
     return tables
 
 
-def _columns(rows: list[Row]) -> list[float]:
-    """Centers of the value columns."""
-    numbers = sorted((cell for row in rows if row.has_values for cell in row.numbers), key=lambda c: c.center)
-    widths = sorted(cell.x1 - cell.x0 for cell in numbers)
+def _is_chart(rows: list[Row]) -> bool:
+    """Charts have their period labels under the values, tables above them."""
+    first_value = next(index for index, row in enumerate(rows) if row.has_values)
+    period = next((index for index, row in enumerate(rows) if row.is_period_heading), None)
+    return period is not None and period > first_value
+
+
+def _columns(rows: list[Row], chart: bool) -> list[float]:
+    """Centers of the value columns. In a chart, lone values and period labels have columns too."""
+    values = [cell for row in rows if row.has_values for cell in row.numbers]
+    left, right = min(cell.x0 for cell in values), max(cell.x1 for cell in values)
+    periods = [
+        cell for row in rows if chart and row.is_period_heading for cell in row.cells if _PERIOD.search(cell.text)
+    ]
+    if periods:
+        left, right = min(left, *(cell.x0 for cell in periods)), max(right, *(cell.x1 for cell in periods))
+    lone = [] if not chart else [cell for row in rows if not row.has_values for cell in row.numbers if left <= cell.center <= right]
+    numbers = sorted([*values, *lone, *periods], key=lambda cell: cell.center)
+    widths = sorted(cell.x1 - cell.x0 for cell in values)
     tolerance = max(8.0, widths[len(widths) // 2] * 0.7)
     clusters: list[list[float]] = []
     for cell in numbers:
@@ -127,11 +142,13 @@ def _columns(rows: list[Row]) -> list[float]:
     return [sum(cluster) / len(cluster) for cluster in clusters]
 
 
-def render_table(rows: list[Row], title: str = "", max_chars: int | None = MAX_TABLE_CHARS) -> list[str]:
+def render_table(
+    rows: list[Row], title: str = "", max_chars: int | None = MAX_TABLE_CHARS, chart: bool | None = None
+) -> list[str]:
     """Write a table as text, repeating its headings whenever it has to be split."""
-    columns = _columns(rows)
-    first_value = min(cell.x0 for row in rows if row.has_values for cell in row.numbers)
-    last_value = max(cell.x1 for row in rows if row.has_values for cell in row.numbers)
+    columns = _columns(rows, _is_chart(rows) if chart is None else chart)
+    first_value = min(min(cell.x0 for row in rows if row.has_values for cell in row.numbers), columns[0])
+    last_value = max(max(cell.x1 for row in rows if row.has_values for cell in row.numbers), columns[-1])
     lines = []
     for row in rows:
         slots = [""] * (len(columns) + 1)
@@ -174,7 +191,9 @@ def extract_tables(page) -> tuple[list[str], list[tuple[float, float]]]:
     if not tables:
         return [], []
     title = _page_title(page)
-    texts = [text for table in tables for text in render_table(table, title)]
+    texts = [
+        text for table in tables for text in render_table(_periods_on_top(table), title, chart=_is_chart(table))
+    ]
     return texts, [(table[0].y - 2, table[-1].y + 2) for table in tables]
 
 
@@ -190,6 +209,18 @@ def _page_title(page) -> str:
     return best
 
 
+def _periods_on_top(rows: list[Row]) -> list[Row]:
+    """Charts print their periods under the bars, where they are easily matched to the wrong value."""
+    if not _is_chart(rows):
+        return rows
+    first_value = next(index for index, row in enumerate(rows) if row.has_values)
+    period = next(index for index, row in enumerate(rows) if row.is_period_heading)
+    # A single total often stands above the first full row of bars.
+    while first_value and rows[first_value - 1].numbers:
+        first_value -= 1
+    return [*rows[:first_value], rows[period], *rows[first_value:period], *rows[period + 1 :]]
+
+
 def page_layout_text(page) -> str:
     """The whole page from top to bottom, with tables lined up under their headings."""
     rows = page_rows(page.get_text("words"))
@@ -198,7 +229,7 @@ def page_layout_text(page) -> str:
     for table in split_tables(rows):
         start = next(index for index in range(next_row, len(rows)) if rows[index] is table[0])
         lines += [" | ".join(cell.text for cell in row.cells) for row in rows[next_row:start]]
-        lines += render_table(table, max_chars=None)
+        lines += render_table(_periods_on_top(table), max_chars=None, chart=_is_chart(table))
         next_row = start + len(table)
     lines += [" | ".join(cell.text for cell in row.cells) for row in rows[next_row:]]
     return "\n".join(lines)

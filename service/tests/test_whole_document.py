@@ -49,7 +49,7 @@ def test_condition_is_applied_exactly_across_every_page():
     assert "Found **2** students with a CGPA below 7, out of 5 students." in answer.text
     assert "| A1 | ASHA RAO | 6.90 | [p1:page] |" in answer.text and "| A4 | DEV NAIR | 0.00 | [p2:page] |" in answer.text
     assert "CARL" not in answer.text and "Read all 2 pages." in answer.text
-    assert "Left out 1 of the students" in answer.text
+    assert "the value to compare is missing: A5." in answer.text
     assert [chunk.citation for chunk in answer.retrieved] == ["[p1:page]", "[p2:page]"]
 
 
@@ -112,3 +112,42 @@ def test_remark_beside_the_last_column_stays_separate(tmp_path):
     whole.save_page_text(tmp_path / "marks.pdf", tmp_path)
     text = json.loads((tmp_path / whole.PAGE_TEXT_FILE).read_text(encoding="utf-8"))["1"]
     assert "| A1 | 3.00 | 6.04 | CREDIT(S) |" in text
+
+
+def test_chart_periods_are_moved_above_their_values():
+    data = whole.Path(__file__).resolve().parents[1] / "data" / "AEL_Earnings_Presentation_Q2-FY26_copy.pdf"
+    with pymupdf.open(data) as pdf:
+        lines = whole.page_layout_text(pdf[1]).splitlines()
+    period = next(index for index, line in enumerate(lines) if "H1-25 | H1-26" in line)
+    total = next(index for index, line in enumerate(lines) if "49,263" in line)
+    assert period < total
+    assert lines[period].split("|").index(" H1-25 ") == lines[total].split("|").index(" 49,263 ")
+
+
+def test_every_chart_value_sits_under_its_own_year():
+    data = whole.Path(__file__).resolve().parents[1] / "data" / "AEL_Earnings_Presentation_Q2-FY26_copy.pdf"
+    with pymupdf.open(data) as pdf:
+        text = whole.page_layout_text(pdf[24])
+    chart = [line.split("|") for line in text.split("Net External Debt/ EBITDA")[1].splitlines()]
+    years = next(cells for cells in chart if " FY21 " in cells)
+    values = {"3.0", "5.2", "2.2", "2.3", "2.9", "3.9"}
+    found = {years[index].strip(): cell.strip() for cells in chart for index, cell in enumerate(cells) if cell.strip() in values}
+    assert found == {"FY21": "3.0", "FY22": "5.2", "FY23": "2.2", "FY24": "2.3", "FY25": "2.9", "H126": "3.9"}
+
+
+def test_summary_uses_every_page_and_checks_its_draft():
+    prompts = []
+
+    class SummaryLLM:
+        def generate(self, system, user, max_new_tokens=512):
+            prompts.append(user)
+            if "Decide how to answer" in user:
+                return '{"scope": "summary"}'
+            if "Check a draft" in user:
+                return "CGPA of A1 is 6.90 [p1]"
+            return "- CGPA of A1 is 8.10 [p1:1]"
+
+    answer = answer_from_every_page(SummaryLLM(), "summarise this", PAGES)
+    assert "ELA ROY" in prompts[1] and "ASHA RAO" in prompts[-1]
+    assert answer.text == "CGPA of A1 is 6.90 [p1:page]\n\nRead all 2 pages."
+    assert [chunk.page_number for chunk in answer.retrieved] == [1]

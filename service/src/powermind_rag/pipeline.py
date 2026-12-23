@@ -307,7 +307,7 @@ class MultimodalRAGPipeline:
             timings["storage_load"] = perf_counter() - load_start
         if not self.config.local_only:
             pages = load_pages(self.config.storage_dir, self.text_records, document_ids)
-            whole = answer_from_every_page(self._generation_llm(), query, pages)
+            whole = answer_from_every_page(self._generation_llm(), query, pages, self.config.storage_dir)
             if whole is not None:
                 return finalize(text=whole.text, retrieved=whole.retrieved)
         expansion_start = perf_counter()
