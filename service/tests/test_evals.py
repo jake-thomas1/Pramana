@@ -73,6 +73,12 @@ def test_refusals_are_right_only_when_there_is_no_answer():
     assert evals.score_answer(QUESTION | {"category": "unanswerable"}, _answer("Argentina"))["outcome"] == "wrong"
 
 
+def test_refusal_may_explain_itself_but_must_come_first():
+    assert evals.is_refusal("**Not found in the document.** There is no Airlines segment.")
+    assert evals.is_refusal("Fallback: Not found in the document.")
+    assert not evals.is_refusal("EBITDA was 450. The margin is not found in the document.")
+
+
 def test_failed_calls_hide_keys_and_do_not_count_as_wrong(monkeypatch):
     waits = []
     monkeypatch.setattr(evals.time, "sleep", waits.append)

@@ -58,8 +58,8 @@ def has_fact(text: str, alternatives: list[str]) -> bool:
 
 
 def is_refusal(text: str) -> bool:
-    clean = _normalize(text)
-    return _normalize(NOT_FOUND).rstrip(".") in clean and len(clean) < 80
+    """True if the answer opens by saying it was not found. An explanation may follow."""
+    return re.sub(r"^fallback: ", "", _normalize(text)).startswith(_normalize(NOT_FOUND).rstrip("."))
 
 
 def _strip_citations(text: str) -> str:

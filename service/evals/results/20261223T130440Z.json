@@ -1,0 +1,210 @@
+{
+  "id": "20261223T130440Z",
+  "created_at": "2026-12-23T13:04:40+00:00",
+  "commit": "9b2e235",
+  "note": "",
+  "suite": "multistep",
+  "mode": "agent",
+  "models": {
+    "answers": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "relevance": "gemini-3.5-flash-lite",
+    "embeddings": "BAAI/bge-base-en-v1.5"
+  },
+  "summary": {
+    "scored": 15,
+    "errors": 0,
+    "accuracy": 1.0,
+    "refusal": 1.0,
+    "citation": 1.0,
+    "median_seconds": 19.2,
+    "max_seconds": 78.9,
+    "categories": {
+      "multistep": {
+        "correct": 12,
+        "total": 12
+      },
+      "unanswerable": {
+        "correct": 3,
+        "total": 3
+      }
+    }
+  },
+  "retrieval": [
+    {
+      "method": "Keyword",
+      "hit_at_3": 0.6667,
+      "hit_at_10": 1.0,
+      "mrr": 0.718
+    },
+    {
+      "method": "BM25",
+      "hit_at_3": 0.9167,
+      "hit_at_10": 0.9167,
+      "mrr": 0.819
+    },
+    {
+      "method": "Embeddings",
+      "hit_at_3": 0.75,
+      "hit_at_10": 0.9167,
+      "mrr": 0.632
+    },
+    {
+      "method": "Combined",
+      "hit_at_3": 0.9167,
+      "hit_at_10": 1.0,
+      "mrr": 0.743
+    }
+  ],
+  "results": [
+    {
+      "id": "M01",
+      "category": "multistep",
+      "question": "What percentage of AEL's consolidated EBITDA in H1 FY26 came from Airports?",
+      "expected": "28.06",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "28.1%\n\nAirports EBITDA in H1 FY26 was ₹2,157 crore [p2:c35], and consolidated EBITDA was ₹7,688 crore [p2:c34]. Calculation: 2,157 / 7,688 × 100 = 28.06%, which rounds to 28.1%.",
+      "seconds": 17.02
+    },
+    {
+      "id": "M02",
+      "category": "multistep",
+      "question": "How did the Airports EBITDA margin (EBITDA as a share of total income) change from H1 FY25 to H1 FY26?",
+      "expected": "32.02 · 36.67",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The Airports EBITDA margin increased from 32.0% in H1 FY25 to 36.7% in H1 FY26, a rise of 4.6 percentage points.\n\n**Figures (Rs. crore) [p2:c35]:**\n- H1 FY25: Total Income = 4,453; EBITDA = 1,426 → margin = 1,426 ÷ 4,453 × 100 = 32.0%\n- H1 FY26: Total Income = 5,882; EBITDA = 2,157 → margin = 2,157 ÷ 5,882 × 100 = 36.7%\n\n**Calculation:** 36.7% − 32.0% = 4.6 percentage points",
+      "seconds": 22.16
+    },
+    {
+      "id": "M03",
+      "category": "multistep",
+      "question": "What was AEL's consolidated EBITDA in Q1 FY26, worked out from the H1 FY26 and Q2 FY26 figures?",
+      "expected": "3786",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "AEL's consolidated EBITDA in Q1 FY26 was Rs. 3,786 crore.\n\nFrom the Consolidated Financial Highlights table in the Q2 FY26 press release [p2:c34]:\n- H1 FY26 consolidated EBITDA: Rs. 7,688 crore\n- Q2 FY26 consolidated EBITDA: Rs. 3,902 crore\n\nCalculation: 7,688 − 3,902 = 3,786",
+      "seconds": 10.26
+    },
+    {
+      "id": "M04",
+      "category": "multistep",
+      "question": "What was the combined total debt of the ANIL Ecosystem, Airport and Road segments as at September 2025?",
+      "expected": "49191",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The combined total debt of the ANIL Ecosystem, Airport, and Road segments as at September 2025 was ₹49,191 crore.\n\nFigures from the AEL Consolidated Debt Details table (as at Sep-25, Total column) [p26:c913]:\n- ANIL Ecosystem: ₹3,966 crore\n- Airport: ₹30,053 crore\n- Road: ₹15,172 crore\n\nCalculation: 3,966 + 30,053 + 15,172 = 49,191",
+      "seconds": 14.21
+    },
+    {
+      "id": "M05",
+      "category": "multistep",
+      "question": "What percentage of AEL's external debt as at September 2025 was working capital debt?",
+      "expected": "14.80",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "14.8%\n\nAs at September 2025, AEL's external debt totaled ₹69,098 crore, of which working capital debt was ₹10,229 crore. Working capital debt as a percentage of external debt = (10,229 / 69,098) × 100 = 14.8% [p26:c914].",
+      "seconds": 62.88
+    },
+    {
+      "id": "M06",
+      "category": "multistep",
+      "question": "How many times larger was net external debt at September 2025 than consolidated EBITDA for H1 FY26?",
+      "expected": "7.81",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "Net external debt at September 2025 was about 7.8 times larger than consolidated EBITDA for H1 FY26.\n\n- Net External Debt as at Sep-25: ₹60,070 crore [p26:c914]\n- Consolidated EBITDA H1 FY26: ₹7,688 crore [p2:c34]\n- Calculation: 60,070 / 7,688 = 7.81",
+      "seconds": 10.93
+    },
+    {
+      "id": "M07",
+      "category": "multistep",
+      "question": "By how many crore did IRM's EBITDA fall between H1 FY25 and H1 FY26?",
+      "expected": "585",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "IRM's EBITDA fell by 585 crore between H1 FY25 and H1 FY26.\n\nIRM EBITDA was 1,916 crore in H1 FY25 and 1,331 crore in H1 FY26, a decrease of 31% attributed to low volume and prices [p22:c820].\n\nCalculation: 1,916 − 1,331 = 585 crore.",
+      "seconds": 78.94
+    },
+    {
+      "id": "M08",
+      "category": "multistep",
+      "question": "In the consolidated results, what do the exceptional gains from the AWL share sale in Q2 FY26 and from the ACL scheme add up to?",
+      "expected": "3583.28",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "The exceptional gains add up to **₹3,583.28 crores**.\n\n- AWL share sale in Q2 FY26: ₹2,968.72 crores (Group exceptional gain) [p11:c191]\n- ACL scheme: ₹614.56 crores (exceptional gain recorded by the Parent Company) [p11:c193]\n\nCalculation: 2,968.72 + 614.56 = 3,583.28 crores\n\nThis is consistent with the consolidated financial highlights table, which reports an exceptional gain of ₹3,583 crores for Q2 FY26 [p2:c34].",
+      "seconds": 71.87
+    },
+    {
+      "id": "M09",
+      "category": "multistep",
+      "question": "How many lane-kilometres of road were constructed in Q1 FY26, worked out from the H1 and Q2 figures?",
+      "expected": "493.2",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "493.2 lane-kilometres\n\nThe press release's operational highlights table shows Roads Construction (L-KM) of 456.1 for Q2 FY26 and 949.3 for H1 FY26 [p2:c36]. Since H1 comprises Q1 plus Q2, Q1 FY26 = 949.3 − 456.1 = 493.2 lane-km.",
+      "seconds": 15.81
+    },
+    {
+      "id": "M10",
+      "category": "multistep",
+      "question": "On average, how many passengers were there per air traffic movement at the airports in H1 FY26?",
+      "expected": "152.5",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "On average, there were approximately **152 passengers per air traffic movement** at the airports in H1 FY26.\n\n**Figures (H1 FY26):**\n- Passengers: 46.0 Mn = 46,000,000 [p2:c36]\n- Air Traffic Movements: 301.7 ('000) = 301,700 [p2:c36]\n\n**Calculation:** 46,000,000 ÷ 301,700 = 152.47 passengers per ATM [p2:c36]",
+      "seconds": 29.38
+    },
+    {
+      "id": "M11",
+      "category": "multistep",
+      "question": "What share of total mining dispatch in H1-26 came from the PEKB mine?",
+      "expected": "30.97",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "PEKB accounted for about 31.0% of total mining dispatch in H1-26.\n\n- PEKB dispatch (H1-26): 7.0 MMT [p20:c801]\n- Total operational mining dispatch (H1-26): 22.6 MMT [p20:c807]\n\nCalculation: 7.0 / 22.6 × 100 = 30.97% ≈ 31.0%",
+      "seconds": 19.19
+    },
+    {
+      "id": "M12",
+      "category": "multistep",
+      "question": "In H1 FY26, by how many crore did ANIL's profit before tax exceed that of Airports?",
+      "expected": "1533",
+      "outcome": "correct",
+      "cited": true,
+      "answer": "In H1 FY26, ANIL's profit before tax exceeded that of Airports by **1,533 crore**.\n\n- ANIL Ecosystem PBT (H1 FY26): 1,836 crore [p2:c35]\n- Airports PBT (H1 FY26): 303 crore [p2:c35]\n- Calculation: 1,836 − 303 = 1,533 crore",
+      "seconds": 12.02
+    },
+    {
+      "id": "N01",
+      "category": "unanswerable",
+      "question": "How did the EBITDA margin of the Airlines segment change between H1 FY25 and H1 FY26?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.\n\nI searched all three documents for an \"Airlines\" segment and its EBITDA margin for H1 FY25 and H1 FY26. The documents contain segment reporting for Integrated Resources Management, Mining Services, Commercial Mining, New Energy Ecosystem, Airport, Road, and Others — but there is no segment named \"Airlines.\" The word \"airline\" appears only in operational highlights (e.g., \"1 new airline added\") and in subsidiary names, not as a reportable business segment with EBITDA margin data. Therefore, the EBITDA margin of an Airlines segment cannot be determined from these documents.\n\n[p15:c261][p15:c265][p2:c35][p22:c820]",
+      "seconds": 35.13
+    },
+    {
+      "id": "N02",
+      "category": "unanswerable",
+      "question": "By what percentage did AEL's number of employees grow between FY25 and H1 FY26?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.",
+      "seconds": 36.77
+    },
+    {
+      "id": "N03",
+      "category": "unanswerable",
+      "question": "What was Reliance Industries' EBITDA margin in H1 FY26?",
+      "expected": "Not found in the document.",
+      "outcome": "correct",
+      "cited": null,
+      "answer": "Not found in the document.\n\nThe provided documents are all about Adani Enterprises Limited (AEL), not Reliance Industries. They contain AEL's H1 FY26 results (Total Income of Rs. 44,281 crore and EBITDA of Rs. 7,688 crore for H1 FY26), but no information about Reliance Industries' EBITDA margin.",
+      "seconds": 13.95
+    }
+  ]
+}
