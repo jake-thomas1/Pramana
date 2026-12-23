@@ -127,3 +127,7 @@ python -m powermind_rag.cli ask-batch --output service\outputs\qa_results.md --j
 - **Search only, no API calls:** add `--retrieval-only`
 
 Reports are saved in `service/evals/results/`. Failed API calls are counted separately, not as wrong answers.
+
+### Rebuilding a stored report
+
+`python -m powermind_rag.rebuild data/report.pdf` (from `service/`) re-reads a PDF without calling any API. Tables are rebuilt from word positions, and AI page descriptions are kept only when their numbers appear in the PDF.

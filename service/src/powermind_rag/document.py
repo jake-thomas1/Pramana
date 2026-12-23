@@ -9,11 +9,15 @@ import pymupdf as fitz
 from pdf2image import convert_from_path
 from pdf2image.exceptions import PDFInfoNotInstalledError
 
+from powermind_rag.table_rows import extract_tables
+
 
 @dataclass(frozen=True)
 class PageText:
     page_number: int
     text: str
+    # Tables rebuilt from word positions, each ready to store as one chunk
+    tables: tuple[str, ...] = ()
 
 
 def document_id_for(path: Path) -> str:
@@ -55,6 +59,10 @@ def extract_pdf_text(pdf_path: Path) -> list[PageText]:
     doc = fitz.open(pdf_path)
     pages: list[PageText] = []
     for index, page in enumerate(doc, start=1):
+        tables, ranges = extract_tables(page)
+        if tables:
+            pages.append(PageText(index, _text_without_table_values(page, ranges), tuple(tables)))
+            continue
         text_parts = [page.get_text("text").strip()]
         native_tables = _native_table_markdown(page)
         if native_tables:
@@ -64,6 +72,22 @@ def extract_pdf_text(pdf_path: Path) -> list[PageText]:
             text_parts.append(layout_summary)
         pages.append(PageText(page_number=index, text="\n\n".join(part for part in text_parts if part)))
     return pages
+
+
+def _text_without_table_values(page: fitz.Page, ranges: list[tuple[float, float]]) -> str:
+    """Page text minus loose table numbers, which mean nothing away from their row."""
+    blocks: list[str] = []
+    for block in page.get_text("dict").get("blocks", []):
+        kept = []
+        for line in block.get("lines", []):
+            text = "".join(span["text"] for span in line["spans"]).strip()
+            middle = (line["bbox"][1] + line["bbox"][3]) / 2
+            in_table = any(top <= middle <= bottom for top, bottom in ranges)
+            if text and not (in_table and not re.search(r"[A-Za-z]{3}", text)):
+                kept.append(text)
+        if kept:
+            blocks.append("\n".join(kept))
+    return "\n".join(blocks)
 
 
 def _native_table_markdown(page: fitz.Page) -> str:

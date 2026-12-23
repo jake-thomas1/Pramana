@@ -8,6 +8,9 @@ from urllib.error import HTTPError, URLError
 
 from powermind_rag.schema import RetrievedChunk
 
+# Long enough for a whole table chunk plus its context line
+MAX_GRADED_CHARS = 1600
+
 
 class RelevanceGrader:
     def __init__(self, provider: str, api_key: str | Sequence[str] | None, model_name: str):
@@ -196,8 +199,8 @@ CHUNKS:
         lines = []
         for index, chunk in enumerate(chunks):
             text = " ".join(chunk.text.split())
-            if len(text) > 900:
-                text = text[:897].rstrip() + "..."
+            if len(text) > MAX_GRADED_CHARS:
+                text = text[: MAX_GRADED_CHARS - 3].rstrip() + "..."
             lines.append(f"{index}. {chunk.citation} {text}")
         return "\n".join(lines)
 

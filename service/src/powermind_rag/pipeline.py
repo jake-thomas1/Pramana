@@ -11,6 +11,7 @@ from typing import Any
 from powermind_rag.config import RAGConfig
 from powermind_rag.device import resolve_device
 from powermind_rag.embeddings import DenseEmbedder, GeminiEmbedder, LocalEmbedder
+from powermind_rag.grounding import keep_supported
 from powermind_rag.llm import (
     ChatLLM,
     FallbackChatLLM,
@@ -39,7 +40,7 @@ MAX_VISUAL_EVIDENCE_PAGES = 1
 MAX_IMAGE_FALLBACK_PAGES = 3
 MAX_IMAGE_GENERATION_CHARS_PER_CHUNK = 700
 MAX_TEXT_GENERATION_CHARS_PER_CHUNK = 2500
-MAX_GENERATION_TEXT_CHUNKS = 3
+MAX_GENERATION_TEXT_CHUNKS = 5
 MAX_ANSWER_TOKENS = 4096
 MAX_IDENTIFIER_CHUNKS = 6
 MAX_IDENTIFIER_CONTEXT_CHUNKS = 3
@@ -148,10 +149,16 @@ class MultimodalRAGPipeline:
         use_rule_chunking = self.config.chunking_provider in {"rules", "local-rules"}
         chunker = None if self.config.local_only or use_rule_chunking else PropositionChunker(self._chunking_llm())
         records: list[TextChunkRecord] = []
+        rejected_descriptions: list[int] = []
         chunk_counter = 1
         for page in extract_pdf_text(pdf_path):
             table_markdown = tables_by_page[page.page_number]
             visual_markdown = visual_markdown_by_page.get(page.page_number, "")
+            if visual_markdown:
+                page_text = _combined_text(page.text, *page.tables)
+                visual_markdown = keep_supported(visual_markdown, page_text)
+                if not visual_markdown:
+                    rejected_descriptions.append(page.page_number)
             if chunker is None:
                 propositions = _local_propositions(
                     _combined_text(page.text, table_markdown, visual_markdown)
@@ -175,7 +182,7 @@ class MultimodalRAGPipeline:
                     propositions = _local_propositions(
                         _combined_text(page.text, table_markdown, visual_markdown)
                     )
-            for proposition in propositions:
+            for proposition in [*page.tables, *propositions]:
                 chunk_label = f"c{chunk_counter}"
                 chunk_id = f"{document_id}:{chunk_label}"
                 prefix = (
@@ -211,6 +218,7 @@ class MultimodalRAGPipeline:
             "visual_pages_failed": len(visual_failures),
             "visual_failures": visual_failures,
             "ocr_error": ocr_error,
+            "rejected_descriptions": rejected_descriptions,
         }
         return self.last_ingest_report
 
@@ -360,8 +368,7 @@ class MultimodalRAGPipeline:
                 )
                 graded = _lexical_crag_grade(query, candidates)
             timings["relevance_grading"] = perf_counter() - grade_start
-        supported = [chunk for chunk, score in graded if score >= self.config.relevance_threshold]
-        supported = _merge_pinned(pinned, supported)
+        supported = _merge_pinned(pinned, _supported_by_grade(graded, self.config.relevance_threshold))
         if not supported:
             image_answer = self._generate_image_fallback(query, candidates)
             if image_answer.strip() != NOT_FOUND:
@@ -502,7 +509,7 @@ class MultimodalRAGPipeline:
                 graded = _lexical_crag_grade(query, candidates)
             timings["relevance_grading"] = perf_counter() - grade_start
 
-        supported = [chunk for chunk, score in graded if score >= self.config.relevance_threshold]
+        supported = _supported_by_grade(graded, self.config.relevance_threshold)
         return finish(_merge_pinned(pinned, supported) or candidates)
 
     def _identifier_evidence(
@@ -1203,6 +1210,14 @@ def _query_identifiers(query: str) -> list[str]:
     )
 
 
+def _supported_by_grade(
+    graded: list[tuple[RetrievedChunk, float]], threshold: float
+) -> list[RetrievedChunk]:
+    """Relevant chunks, best grade first. Ties keep their search order."""
+    supported = [item for item in graded if item[1] >= threshold]
+    return [chunk for chunk, _ in sorted(supported, key=lambda item: item[1], reverse=True)]
+
+
 def _merge_pinned(pinned: list[RetrievedChunk], chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
     pinned_ids = {chunk.id for chunk in pinned}
     return pinned + [chunk for chunk in chunks if chunk.id not in pinned_ids]
@@ -1217,7 +1232,8 @@ def _generation_context_chunks(
 
 
 def _trim_generation_text(text: str, limit: int) -> str:
-    clean = " ".join(text.split())
+    # Keep line breaks: they are what separates the rows of a table.
+    clean = "\n".join(line for raw in text.splitlines() if (line := " ".join(raw.split())))
     if len(clean) <= limit:
         return clean
     return clean[: limit - 3].rstrip() + "..."
