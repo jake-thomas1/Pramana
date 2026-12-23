@@ -12,13 +12,13 @@
     {"id": "M05", "category": "multistep", "question": "What percentage of AEL's external debt as at September 2025 was working capital debt?", "facts": [["14.80", "14.8", "15%"]], "working": "10229 / 69098 * 100", "pages": {"presentation": [26]}},
     {"id": "M06", "category": "multistep", "question": "How many times larger was net external debt at September 2025 than consolidated EBITDA for H1 FY26?", "facts": [["7.81", "7.8"]], "working": "60070 / 7688", "pages": {"presentation": [2, 22, 26], "press": [1, 2]}},
     {"id": "M07", "category": "multistep", "question": "By how many crore did IRM's EBITDA fall between H1 FY25 and H1 FY26?", "facts": [["585"]], "working": "1916 - 1331", "pages": {"presentation": [22]}},
-    {"id": "M08", "category": "multistep", "question": "What do the exceptional gains from the AWL share sale in Q2 FY26 and from the ACL scheme add up to?", "facts": [["3583.28", "3583"]], "working": "2968.72 + 614.56", "pages": {"board": [11, 20]}},
+    {"id": "M08", "category": "multistep", "question": "In the consolidated results, what do the exceptional gains from the AWL share sale in Q2 FY26 and from the ACL scheme add up to?", "facts": [["3583.28", "3583"]], "working": "2968.72 + 614.56", "pages": {"board": [11]}},
     {"id": "M09", "category": "multistep", "question": "How many lane-kilometres of road were constructed in Q1 FY26, worked out from the H1 and Q2 figures?", "facts": [["493.2"]], "working": "949.3 - 456.1", "pages": {"press": [2], "presentation": [19]}},
-    {"id": "M10", "category": "multistep", "question": "On average, how many passengers were there per air traffic movement at the airports in H1 FY26?", "facts": [["152.5", "152.47", "152", "153"]], "working": "46.0 * 1000 / 301.7", "pages": {"press": [2], "presentation": [16, 32]}},
+    {"id": "M10", "category": "multistep", "question": "On average, how many passengers were there per air traffic movement at the airports in H1 FY26?", "facts": [["152.5", "152.47", "152.4", "152"]], "working": "46.0 * 1000 / 301.7", "pages": {"press": [2], "presentation": [16, 32]}},
     {"id": "M11", "category": "multistep", "question": "What share of total mining dispatch in H1-26 came from the PEKB mine?", "facts": [["30.97", "31.0", "31%"]], "working": "7.0 / 22.6 * 100", "pages": {"presentation": [20]}},
     {"id": "M12", "category": "multistep", "question": "In H1 FY26, by how many crore did ANIL's profit before tax exceed that of Airports?", "facts": [["1533"]], "working": "1836 - 303", "pages": {"press": [2]}},
     {"id": "N01", "category": "unanswerable", "question": "How did the EBITDA margin of the Airlines segment change between H1 FY25 and H1 FY26?"},
     {"id": "N02", "category": "unanswerable", "question": "By what percentage did AEL's number of employees grow between FY25 and H1 FY26?"},
-    {"id": "N03", "category": "unanswerable", "question": "How does AEL's H1 FY26 EBITDA compare with Reliance Industries' EBITDA for the same period?"}
+    {"id": "N03", "category": "unanswerable", "question": "What was Reliance Industries' EBITDA margin in H1 FY26?"}
   ]
 }

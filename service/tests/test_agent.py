@@ -82,6 +82,13 @@ def test_unsupported_figure_is_sent_back_then_flagged(make_agent):
     assert final["unverified"] == ["[p9:c9]", "4321"]
 
 
+def test_badly_formed_citations_are_tidied_or_flagged(make_agent):
+    agent, _ = make_agent(_call("search", query="Airports"), {"content": "2,157 [p2:c1, report] and 5,882 [p2:c1-3]"})
+    _, final = _finish(agent)
+    assert final["answer"].text == "2,157 [p2:c1] and 5,882 [p2:c1-3]"
+    assert final["unverified"] == ["[p2:c1-3]"]
+
+
 def test_only_selected_documents_can_be_read(make_agent):
     agent, llm = make_agent(
         _call("search", query="Airports secret"), _call("read_page", document="private", page=1), {"content": "Done"}
