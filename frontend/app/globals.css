@@ -75,9 +75,16 @@ html.dark {
   .answer :is(li, li p) { @apply my-1; }
 }
 
+/* CSS runs on real time, so a slow device skips frames but still ends on the finished logo */
+.logo-draw path { stroke-dasharray: 1; animation: logo-line 0.9s ease-in-out backwards; }
+.logo-draw circle { transform-box: fill-box; transform-origin: center; animation: logo-dot 0.35s ease-out 0.7s backwards; }
+@keyframes logo-line { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } }
+@keyframes logo-dot { from { transform: scale(0); } 70% { transform: scale(1.25); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 }

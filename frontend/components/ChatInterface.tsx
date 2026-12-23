@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import type { Citation, StoredChatMessage, UploadedSource } from '@/app/page'
 import AgentSteps, { type AgentStep } from './AgentSteps'
 import AnswerMarkdown from './AnswerMarkdown'
+import { LogoMark } from '@/components/Logo'
 import ThemeToggle from './ThemeToggle'
 
 interface ChatInterfaceProps {
@@ -286,6 +287,7 @@ export default function ChatInterface({
         <div className="mx-auto flex max-w-3xl flex-col gap-8" aria-live="polite">
           {messages.length === 0 && (
             <div className="pt-[12vh]">
+              <LogoMark animated className="mb-6 h-14 w-14" />
               <h1 className="text-balance font-serif text-4xl font-medium leading-tight sm:text-5xl">What would you like to verify?</h1>
               <p className="mt-4 max-w-xl leading-7 text-muted">
                 Ask about the files you have selected. Answers cite the page they came from, so you can check them.

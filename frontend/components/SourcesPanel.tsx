@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, Check, Eye, FilePlus2, Loader2, PanelLeftClose, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import Logo from '@/components/Logo'
 import type { ChatHistoryItem, UploadedSource } from '@/app/page'
 
 interface SourcesPanelProps {
@@ -177,7 +178,7 @@ export default function SourcesPanel({
       }}
     >
       <div className="flex h-16 shrink-0 items-center justify-between border-b px-5">
-        <p className="font-serif text-2xl font-semibold tracking-tight">Pramana</p>
+        <Logo />
         <button type="button" onClick={onClose} className="icon-button" aria-label="Hide sources" title="Hide sources">
           <PanelLeftClose className="h-[18px] w-[18px]" />
         </button>

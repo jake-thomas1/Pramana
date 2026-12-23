@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { ArrowRight, Brain, FileText, Layers3, Search, Sparkles, ShieldCheck, Workflow } from 'lucide-react'
+import { LogoMark } from '@/components/Logo'
+import { ArrowRight, FileText, Layers3, Search, Sparkles, ShieldCheck, Workflow } from 'lucide-react'
 
 const pillars = [
   {
@@ -41,9 +42,7 @@ export default function WhyPage() {
       <section className="mx-auto flex min-h-screen max-w-7xl flex-col px-6 py-8 lg:px-10">
         <div className="mb-8 flex items-center justify-between rounded-2xl border px-5 py-4 bg-panel">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl text-on-accent bg-accent">
-              <Brain className="h-5 w-5" />
-            </div>
+            <LogoMark className="h-11 w-11" />
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">Pramana</p>
               <p className="text-sm text-muted">Why we built this product</p>

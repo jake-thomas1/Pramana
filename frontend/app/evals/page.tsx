@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { LogoMark } from '@/components/Logo'
 import { ArrowLeft, Check, CircleSlash, Loader2, Play, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
 import AnswerMarkdown from '@/components/AnswerMarkdown'
@@ -163,6 +164,7 @@ export default function EvalsPage() {
     <div className="min-h-dvh">
       <header className="flex h-16 items-center gap-3 border-b px-4 sm:px-6">
         <Link href="/" className="icon-button" aria-label="Back to chat" title="Back to chat"><ArrowLeft className="h-[18px] w-[18px]" /></Link>
+        <LogoMark className="h-6 w-6" />
         <p className="flex-1 text-sm font-medium">Pramana evaluation</p>
         <ThemeToggle />
       </header>

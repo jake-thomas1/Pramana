@@ -1,4 +1,9 @@
-# Pramana
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/pramana-logo-dark.svg">
+    <img src="docs/brand/pramana-logo-light.svg" alt="Pramana" height="64">
+  </picture>
+</h1>
 
 Pramana is an explainable multimodal RAG system for high-stakes document QA. It is designed for reports, board documents, financial decks, and visually dense PDFs where important facts may appear in normal text, tables, diagrams, charts, infographics, or page layout.
 
