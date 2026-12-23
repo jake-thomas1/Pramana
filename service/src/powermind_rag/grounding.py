@@ -9,7 +9,7 @@ _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _PLACEHOLDER = re.compile(r"[$₹]\s?[XY]|\b[XY]+\.[XY]+|\b(?:Airport|Segment|Company|Region) [A-CXYZ]\b")
 
 
-def _numbers(text: str) -> set[str]:
+def stated_numbers(text: str) -> set[str]:
     # Single digits are mostly list numbers and chart labels.
     return {number for raw in _NUMBER.findall(text) if len(number := raw.replace(",", "").rstrip(".")) > 1}
 
@@ -22,10 +22,10 @@ def keep_supported(description: str, page_text: str) -> str:
     """
     if _PLACEHOLDER.search(description):
         return ""
-    known = _numbers(page_text)
+    known = stated_numbers(page_text)
     if len(known) < MIN_NUMBERS_TO_CHECK:
         return description
-    stated = _numbers(description)
+    stated = stated_numbers(description)
     if stated and len(stated - known) / len(stated) > MAX_UNSUPPORTED_SHARE:
         return ""
-    return "\n".join(line for line in description.splitlines() if _numbers(line) <= known)
+    return "\n".join(line for line in description.splitlines() if stated_numbers(line) <= known)

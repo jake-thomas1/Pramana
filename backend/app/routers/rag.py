@@ -18,7 +18,7 @@ from app.schemas import AnswerResponse, AskRequest, RetrievedChunkResponse
 router = APIRouter(prefix="/rag", tags=["rag"])
 
 
-def _serialize_answer(answer: Any) -> AnswerResponse:
+def serialize_answer(answer: Any) -> AnswerResponse:
     return AnswerResponse(
         text=answer.text,
         is_fallback=answer.is_fallback,
@@ -58,4 +58,4 @@ async def ask(request: AskRequest) -> AnswerResponse:
             raise HTTPException(status_code=400, detail=str(exc))
         # The pipeline reports failed provider calls (bad key, rate limit) this way.
         raise HTTPException(status_code=502, detail=str(exc)[:1024]) from exc
-    return _serialize_answer(answer)
+    return serialize_answer(answer)

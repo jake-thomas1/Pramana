@@ -439,6 +439,7 @@ class MultimodalRAGPipeline:
         query: str,
         top_k: int | None = None,
         use_relevance: bool = True,
+        document_ids: list[str] | None = None,
     ) -> tuple[list[RetrievedChunk], dict[str, float]]:
         """Retrieve grounded evidence without generating the final answer.
 
@@ -465,13 +466,20 @@ class MultimodalRAGPipeline:
         final_top_k = max(self.config.final_top_k, top_k or 0)
 
         bm25_start = perf_counter()
-        bm25_hits = self.text_index.bm25_search(expanded_query, text_top_k)
+        wanted, total = set(document_ids or []), len(self.text_records)
+        bm25_hits = self._search_documents(
+            self.text_index.bm25_search, expanded_query, text_top_k, wanted, total
+        )
         timings["bm25_retrieval"] = perf_counter() - bm25_start
         dense_start = perf_counter()
-        dense_hits = self.text_index.dense_search(expanded_query, text_top_k)
+        dense_hits = self._search_documents(
+            self.text_index.dense_search, expanded_query, text_top_k, wanted, total
+        )
         timings["dense_retrieval"] = perf_counter() - dense_start
         keyword_start = perf_counter()
-        keyword_hits = self.text_index.keyword_search(keyword_terms, text_top_k)
+        keyword_hits = self._search_documents(
+            self.text_index.keyword_search, keyword_terms, text_top_k, wanted, total
+        )
         timings["keyword_retrieval"] = perf_counter() - keyword_start
 
         text_fusion_start = perf_counter()
@@ -488,11 +496,13 @@ class MultimodalRAGPipeline:
             visual_hits = []
         else:
             visual_hits = self.visual_index.search(query, self.config.visual_top_k)
+            if wanted:
+                visual_hits = [hit for hit in visual_hits if hit.document_id in wanted]
         timings["visual_retrieval"] = perf_counter() - visual_start
 
         final_fusion_start = perf_counter()
         candidates = reciprocal_rank_fusion([text_hits, visual_hits], k=self.config.rrf_k)[:final_top_k]
-        pinned = self._identifier_evidence(query, keyword_terms, set())
+        pinned = self._identifier_evidence(query, keyword_terms, wanted)
         candidates = _merge_pinned(pinned, candidates)
         timings["final_rrf"] = perf_counter() - final_fusion_start
 
@@ -820,6 +830,14 @@ QUERY:
                     "Unsupported POWERMIND_GENERATION_PROVIDER. Use 'groq', 'openrouter', 'gemini', or 'nvidia'."
                 )
         return self.generator
+
+    def _agent_llm(self) -> NvidiaChatLLM:
+        """The agent needs native tool calls, which only the NVIDIA client supports here."""
+        return NvidiaChatLLM(
+            api_key=self.config.nvidia_api_key,
+            model_name=self.config.nvidia_generation_model,
+            base_url=self.config.nvidia_vlm_base_url,
+        )
 
     def _image_llm(self) -> ChatLLM:
         if self.image_generator is None:

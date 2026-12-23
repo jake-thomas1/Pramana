@@ -16,7 +16,9 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
+from powermind_rag.agent import answer_with_agent
 from powermind_rag.config import REPO_ROOT
+from powermind_rag.llm import redact_secrets
 from powermind_rag.pipeline import NOT_FOUND, _expand_query
 from powermind_rag.rrf import reciprocal_rank_fusion
 
@@ -25,17 +27,18 @@ RESULTS_DIR = EVALS_DIR / "results"
 SEARCH_DEPTH = 10
 MAX_CONSECUTIVE_ERRORS = 3
 RATE_LIMIT_WAIT_SECONDS = 60
-_SECRET = re.compile(r"nvapi-[\w-]+|AIza[\w-]+|(?<=key=)[^&\s\"']+")
+SUITES = {"core": "questions.json", "multistep": "questions_multistep.json"}
+MODES = ("standard", "agent")
 
 
-def load_suite() -> dict[str, Any]:
+def load_suite(name: str = "core") -> dict[str, Any]:
     """Load the questions, with page references keyed by document ID."""
-    suite = json.loads((EVALS_DIR / "questions.json").read_text(encoding="utf-8"))
+    suite = json.loads((EVALS_DIR / SUITES[name]).read_text(encoding="utf-8"))
     ids = {name: document["id"] for name, document in suite["documents"].items()}
     for question in suite["questions"]:
         question.setdefault("facts", [])
         question["pages"] = {ids[name]: pages for name, pages in question.get("pages", {}).items()}
-    return {"document_ids": list(ids.values()), "questions": suite["questions"]}
+    return {"name": name, "document_ids": list(ids.values()), "questions": suite["questions"]}
 
 
 # --- Scoring -----------------------------------------------------------------
@@ -97,14 +100,20 @@ def score_answer(question: dict[str, Any], answer: Any) -> dict[str, Any]:
     }
 
 
-def evaluate_question(pipeline: Any, question: dict[str, Any], document_ids: list[str]) -> dict[str, Any]:
+def evaluate_question(
+    pipeline: Any, question: dict[str, Any], document_ids: list[str], mode: str = "standard"
+) -> dict[str, Any]:
     base = {key: question[key] for key in ("id", "category", "question")}
     base["expected"] = " · ".join(fact[0] for fact in question["facts"]) or NOT_FOUND
     for attempt in range(2):
         try:
-            return base | score_answer(question, pipeline.answer(question["question"], document_ids))
+            if mode == "agent":
+                answer = answer_with_agent(pipeline, question["question"], document_ids)
+            else:
+                answer = pipeline.answer(question["question"], document_ids)
+            return base | score_answer(question, answer)
         except Exception as exc:  # noqa: BLE001 - one failed API call must not lose the run
-            message = _SECRET.sub("[hidden]", str(exc))[:300]
+            message = redact_secrets(str(exc))[:300]
         # Free tiers limit calls per minute. The wait is not part of the answer time.
         if attempt or "429" not in message:
             break
@@ -198,13 +207,17 @@ def _git_commit() -> str | None:
         return None
 
 
-def build_report(config: Any, results: list, retrieval: list, note: str = "") -> dict[str, Any]:
+def build_report(
+    config: Any, results: list, retrieval: list, note: str = "", suite: str = "core", mode: str = "standard"
+) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     return {
         "id": now.strftime("%Y%m%dT%H%M%SZ"),
         "created_at": now.isoformat(timespec="seconds"),
         "commit": _git_commit(),
         "note": note,
+        "suite": suite,
+        "mode": mode,
         "models": {
             "answers": config.nvidia_generation_model if config.generation_provider == "nvidia" else config.generation_provider,
             "relevance": config.gemini_relevance_model if config.relevance_provider == "gemini" else config.relevance_provider,
@@ -224,9 +237,10 @@ def save_report(report: dict[str, Any], directory: Path = RESULTS_DIR) -> Path:
 
 
 def load_reports(directory: Path = RESULTS_DIR) -> list[dict[str, Any]]:
-    """Saved reports, newest first."""
+    """Saved reports, newest first. The first reports predate suites and modes."""
     return [
-        json.loads(path.read_text(encoding="utf-8")) for path in sorted(directory.glob("*.json"), reverse=True)
+        {"suite": "core", "mode": "standard"} | json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted(directory.glob("*.json"), reverse=True)
     ]
 
 
@@ -242,20 +256,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--retrieval-only", action="store_true", help="compare search methods without any API calls")
     parser.add_argument("--note", default="", help="what changed since the last run")
+    parser.add_argument("--suite", choices=SUITES, default="core")
+    parser.add_argument("--mode", choices=MODES, default="standard")
     args = parser.parse_args()
 
-    pipeline, suite = MultimodalRAGPipeline(), load_suite()
+    pipeline, suite = MultimodalRAGPipeline(), load_suite(args.suite)
     retrieval = evaluate_retrieval(pipeline, suite)
     print(json.dumps(retrieval, indent=2))
     if args.retrieval_only:
         return
     results: list[dict[str, Any]] = []
     for question in suite["questions"]:
-        results.append(evaluate_question(pipeline, question, suite["document_ids"]))
+        results.append(evaluate_question(pipeline, question, suite["document_ids"], args.mode))
         print(f"{question['id']} {results[-1]['outcome']}", flush=True)
         if too_many_errors(results):
             raise SystemExit(f"Stopped after repeated errors: {results[-1]['answer']}")
-    report = build_report(pipeline.config, results, retrieval, args.note)
+    report = build_report(pipeline.config, results, retrieval, args.note, args.suite, args.mode)
     print(json.dumps(report["summary"], indent=2))
     print(f"Saved {save_report(report)}")
 

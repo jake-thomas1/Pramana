@@ -14,6 +14,14 @@ from PIL import Image
 from powermind_rag.rate_limit import NVIDIA_RATE_LIMITER
 
 
+_SECRET = re.compile(r"nvapi-[\w-]+|AIza[\w-]+|(?<=key=)[^&\s\"']+")
+
+
+def redact_secrets(text: str) -> str:
+    """Hide API keys that providers sometimes repeat in error messages."""
+    return _SECRET.sub("[hidden]", text)
+
+
 class ChatLLM(Protocol):
     def generate(self, system: str, user: str, max_new_tokens: int = 512) -> str:
         ...
@@ -289,6 +297,25 @@ class NvidiaChatLLM:
             # Reasoning would use up max_tokens before the answer starts.
             "chat_template_kwargs": {"enable_thinking": False},
         }
+        text = (self._complete(payload).get("content") or "").strip()
+        if not text:
+            raise RuntimeError(f"NVIDIA {self.model_name} returned an empty answer.")
+        return text
+
+    def chat(self, messages: list[dict], tools: list[dict], allow_tools: bool = True) -> dict:
+        """One turn of a tool-calling conversation. Returns the assistant message."""
+        return self._complete(
+            {
+                "model": self.model_name,
+                "messages": messages,
+                "tools": tools,
+                "tool_choice": "auto" if allow_tools else "none",
+                "temperature": 0,
+                "max_tokens": 4096,
+            }
+        )
+
+    def _complete(self, payload: dict) -> dict:
         req = request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
@@ -313,11 +340,7 @@ class NvidiaChatLLM:
         choices = data.get("choices")
         if not choices:
             raise RuntimeError(f"NVIDIA {self.model_name} returned no choices: {data}")
-        message = choices[0].get("message") or {}
-        text = (message.get("content") or "").strip()
-        if not text:
-            raise RuntimeError(f"NVIDIA {self.model_name} returned an empty answer.")
-        return text
+        return choices[0].get("message") or {}
 
 
 class GeminiChatLLM:

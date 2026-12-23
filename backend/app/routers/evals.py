@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -26,14 +26,16 @@ _task: asyncio.Task | None = None
 
 class RunRequest(BaseModel):
     note: str = Field("", max_length=200, description="What changed since the last run")
+    suite: Literal["core", "multistep"] = "core"
+    mode: Literal["standard", "agent"] = "standard"
 
 
-async def _run(pipeline: Any, note: str) -> None:
+async def _run(pipeline: Any, request: RunRequest) -> None:
     from powermind_rag import evals  # noqa: PLC0415
 
     lock = get_pipeline_lock()
     try:
-        suite = evals.load_suite()
+        suite = evals.load_suite(request.suite)
         _state["total"] = len(suite["questions"])
         async with lock:
             retrieval = await run_in_threadpool(evals.evaluate_retrieval, pipeline, suite)
@@ -42,13 +44,23 @@ async def _run(pipeline: Any, note: str) -> None:
             # The lock is released between questions, so the chat keeps working.
             async with lock:
                 results.append(
-                    await run_in_threadpool(evals.evaluate_question, pipeline, question, suite["document_ids"])
+                    await run_in_threadpool(
+                        evals.evaluate_question, pipeline, question, suite["document_ids"], request.mode
+                    )
                 )
             _state["done"] = len(results)
             if evals.too_many_errors(results):
                 _state["error"] = f"Stopped after repeated errors, nothing was saved. {results[-1]['answer']}"
                 return
-        report = await run_in_threadpool(evals.build_report, pipeline.config, results, retrieval, note)
+        report = await run_in_threadpool(
+            evals.build_report,
+            pipeline.config,
+            results,
+            retrieval,
+            request.note.strip(),
+            request.suite,
+            request.mode,
+        )
         await run_in_threadpool(evals.save_report, report)
     except Exception:  # noqa: BLE001 - shown on the dashboard
         logger.exception("Evaluation failed")
@@ -74,5 +86,5 @@ async def run_evals(request: RunRequest) -> dict[str, Any]:
     except RuntimeError as exc:  # missing API keys
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     _state.update(running=True, done=0, total=0, error=None)
-    _task = asyncio.create_task(_run(pipeline, request.note.strip()))
+    _task = asyncio.create_task(_run(pipeline, request))
     return _state

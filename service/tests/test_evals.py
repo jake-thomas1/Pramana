@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 
 import pymupdf
 import pytest
 
 from powermind_rag import evals
+from powermind_rag.agent import calculate
 from powermind_rag.config import REPO_ROOT
 
 
@@ -18,13 +20,22 @@ def _answer(text, *chunks):
 QUESTION = {"id": "x", "category": "table", "question": "?", "facts": [["2157"]], "pages": {"doc": [2]}}
 
 
-def test_every_expected_answer_is_on_its_listed_pages():
-    raw = json.loads((evals.EVALS_DIR / "questions.json").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("suite", evals.SUITES.values())
+def test_every_expected_answer_is_on_its_listed_pages(suite):
+    raw = json.loads((evals.EVALS_DIR / suite).read_text(encoding="utf-8"))
     pages = {}
     for name, document in raw["documents"].items():
         with pymupdf.open(REPO_ROOT / "service" / "data" / document["file"]) as pdf:
             pages[name] = [page.get_text() for page in pdf]
     for question in raw["questions"]:
+        if "working" in question:  # each figure in the sum must be in the listed pages
+            text = " ".join(pages[name][number - 1] for name, numbers in question["pages"].items() for number in numbers)
+            for figure in re.findall(r"\d[\d.]*", question["working"]):
+                assert figure in ("100", "1000") or evals.has_fact(text, [figure]), (question["id"], figure)
+            assert evals.has_fact(f"{calculate(question['working']):.2f}", question["facts"][-1]) or any(
+                evals.has_fact(f"{calculate(question['working']):.{places}f}%", question["facts"][-1]) for places in (0, 1)
+            ), question["id"]
+            continue
         if question["category"] == "reasoning":  # worked out from the page, not printed on it
             continue
         for name, numbers in question.get("pages", {}).items():
