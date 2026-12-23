@@ -29,6 +29,8 @@ backend/*.db
 .gitignore
 .env
 .env.local
+.env.docker
+**/.env
 .env.*.local
 __pycache__/
 *.py[cod]
@@ -46,8 +48,9 @@ htmlcov/
 .DS_Store
 
 # Node (if frontend is included)
-node_modules/
-.next/
+**/node_modules/
+**/.venv/
+**/.next/
 
 # Build artifacts
 build/
