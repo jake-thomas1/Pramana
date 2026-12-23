@@ -53,7 +53,7 @@ async def ask(request: AskRequest) -> AnswerResponse:
     try:
         async with lock:
             answer = await run_in_threadpool(pipeline.answer, request.query, request.document_ids)
-    except RuntimeError as exc:
+    except (RuntimeError, TimeoutError) as exc:
         if "No ingested records" in str(exc):
             raise HTTPException(status_code=400, detail=str(exc))
         # The pipeline reports failed provider calls (bad key, rate limit) this way.

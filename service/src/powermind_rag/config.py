@@ -22,8 +22,11 @@ class RAGConfig:
     storage_dir: Path = Path("storage")
     qwen_model_path: Path = Path("Qwen")
     qwen_vl_model_path: Path = Path("Qwen_VL")
-    dense_embedding_model: str = "nvidia/nv-embed-v1"
-    nvidia_embedding_model: str = "nvidia/nv-embed-v1"
+    dense_embedding_model: str = "nvidia/nemotron-3.5-embed-1b"
+    nvidia_embedding_model: str = "nvidia/nemotron-3.5-embed-1b"
+    embedding_provider: str = "local"
+    local_embedding_model: str = "BAAI/bge-base-en-v1.5"
+    gemini_embedding_model: str = "gemini-embedding-2"
     nvidia_embedding_batch_size: int = 16
     nvidia_embedding_timeout_seconds: int = 120
     colpali_model_name: str = "vidore/colpali-v1.2"
@@ -46,7 +49,7 @@ class RAGConfig:
     relevance_provider: str = "gemini"
     allow_lexical_crag_fallback: bool = False
     groq_relevance_model: str = "llama-3.1-8b-instant"
-    gemini_relevance_model: str = "gemini-2.5-flash"
+    gemini_relevance_model: str = "gemini-3.5-flash-lite"
     generation_provider: str = "nvidia"
     image_generation_provider: str = "nvidia_gemini"
     groq_generation_model: str = "llama-3.3-70b-versatile"
@@ -60,8 +63,8 @@ class RAGConfig:
     visual_understanding_provider: str = "nvidia"
     nvidia_api_key: str | None = None
     nvidia_vlm_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_vlm_model: str = "microsoft/phi-4-multimodal-instruct"
-    nvidia_generation_model: str = "microsoft/phi-4-multimodal-instruct"
+    nvidia_vlm_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    nvidia_generation_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     nvidia_vlm_max_tokens: int = 4096
     nvidia_vlm_image_max_bytes: int = 100_000
     nvidia_vlm_image_max_side: int = 1400
@@ -76,7 +79,7 @@ class RAGConfig:
     chunking_provider: str = "rules"
     groq_chunking_model: str = "llama-3.3-70b-versatile"
     chunking_fallback_provider: str = "none"
-    gemini_chunking_model: str = "gemini-2.5-flash"
+    gemini_chunking_model: str = "gemini-3.5-flash-lite"
     lettuce_model_path: str = "KRLabsOrg/lettucedect-base-modernbert-en-v1"
     local_only: bool = False
 
@@ -98,8 +101,11 @@ class RAGConfig:
             storage_dir=_resolve_path(os.getenv("POWERMIND_STORAGE_DIR"), "storage"),
             qwen_model_path=_resolve_path(os.getenv("QWEN_MODEL_PATH"), "Qwen"),
             qwen_vl_model_path=_resolve_path(os.getenv("QWEN_VL_MODEL_PATH"), "Qwen_VL"),
-            dense_embedding_model=os.getenv("NVIDIA_EMBEDDING_MODEL", "nvidia/nv-embed-v1"),
-            nvidia_embedding_model=os.getenv("NVIDIA_EMBEDDING_MODEL", "nvidia/nv-embed-v1"),
+            dense_embedding_model=os.getenv("NVIDIA_EMBEDDING_MODEL", "nvidia/nemotron-3.5-embed-1b"),
+            nvidia_embedding_model=os.getenv("NVIDIA_EMBEDDING_MODEL", "nvidia/nemotron-3.5-embed-1b"),
+            embedding_provider=os.getenv("POWERMIND_EMBEDDING_PROVIDER", "local").strip().lower(),
+            local_embedding_model=os.getenv("LOCAL_EMBEDDING_MODEL", "BAAI/bge-base-en-v1.5"),
+            gemini_embedding_model=os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2"),
             nvidia_embedding_batch_size=int(os.getenv("NVIDIA_EMBEDDING_BATCH_SIZE", "16")),
             nvidia_embedding_timeout_seconds=int(
                 os.getenv("NVIDIA_EMBEDDING_TIMEOUT_SECONDS", "120")
@@ -125,7 +131,7 @@ class RAGConfig:
             ).strip().lower()
             in {"1", "true", "yes", "on"},
             groq_relevance_model=os.getenv("GROQ_RELEVANCE_MODEL", "llama-3.1-8b-instant"),
-            gemini_relevance_model=os.getenv("GEMINI_RELEVANCE_MODEL", "gemini-2.5-flash"),
+            gemini_relevance_model=os.getenv("GEMINI_RELEVANCE_MODEL", "gemini-3.5-flash-lite"),
             generation_provider=generation_provider,
             image_generation_provider=image_generation_provider,
             groq_generation_model=os.getenv("GROQ_GENERATION_MODEL", "llama-3.3-70b-versatile"),
@@ -171,11 +177,11 @@ class RAGConfig:
             ).rstrip("/"),
             nvidia_vlm_model=os.getenv(
                 "NVIDIA_VLM_MODEL",
-                "microsoft/phi-4-multimodal-instruct",
+                "nvidia/nemotron-3.5-super-vl-120b-a12b",
             ),
             nvidia_generation_model=os.getenv(
                 "NVIDIA_GENERATION_MODEL",
-                os.getenv("NVIDIA_VLM_MODEL", "microsoft/phi-4-multimodal-instruct"),
+                os.getenv("NVIDIA_VLM_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
             ),
             nvidia_vlm_max_tokens=int(os.getenv("NVIDIA_VLM_MAX_TOKENS", "4096")),
             nvidia_vlm_image_max_bytes=int(os.getenv("NVIDIA_VLM_IMAGE_MAX_BYTES", "100000")),
@@ -204,7 +210,7 @@ class RAGConfig:
             chunking_fallback_provider=os.getenv(
                 "POWERMIND_CHUNKING_FALLBACK_PROVIDER", "none"
             ).strip().lower(),
-            gemini_chunking_model=os.getenv("GEMINI_CHUNKING_MODEL", "gemini-2.5-flash"),
+            gemini_chunking_model=os.getenv("GEMINI_CHUNKING_MODEL", "gemini-3.5-flash-lite"),
             lettuce_model_path=os.getenv(
                 "LETTUCE_MODEL_PATH",
                 "KRLabsOrg/lettucedect-base-modernbert-en-v1",

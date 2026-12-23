@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from powermind_rag.config import RAGConfig
 from powermind_rag.pipeline import MAX_IMAGE_FALLBACK_PAGES, MultimodalRAGPipeline, NOT_FOUND
 from powermind_rag.schema import RetrievedChunk
 
@@ -61,7 +62,7 @@ def test_generate_image_fallback_uses_only_top_three_chunks_and_attaches_images(
     pipeline = object.__new__(MultimodalRAGPipeline)
     dummy_llm = DummyImageLLM()
     pipeline._image_llm = lambda: dummy_llm
-    pipeline.config = type("Config", (), {"storage_dir": tmp_path})()
+    pipeline.config = RAGConfig(storage_dir=tmp_path)
 
     storage_root = tmp_path
     (storage_root / "doc" / "pages").mkdir(parents=True, exist_ok=True)

@@ -56,6 +56,9 @@ _ALLOWED_ENV_KEYS = {
     "GEMINI_5",
     "GEMINI_6",
     "GEMINI_RELEVANCE_MODEL",
+    "GEMINI_EMBEDDING_MODEL",
+    "LOCAL_EMBEDDING_MODEL",
+    "POWERMIND_EMBEDDING_PROVIDER",
     "POWERMIND_STORAGE_DIR",
     "POWERMIND_DEVICE",
     "POWERMIND_ENABLE_VISUAL_UNDERSTANDING",
@@ -105,12 +108,16 @@ def _gemini_configured() -> bool:
 
 def _missing_for_retrieval(use_relevance: bool) -> list[str]:
     missing = []
-    if not _has_any_env("NVIDIA_KEY", "NVIDIA_API_KEY", "NVIDIA_NIM_API_KEY"):
+    embedding_provider = os.getenv("POWERMIND_EMBEDDING_PROVIDER", "local").strip().lower()
+    if embedding_provider == "gemini":
+        if not _gemini_configured():
+            missing.append("GEMINI_API_KEY_1")
+    elif embedding_provider == "nvidia" and not _has_any_env("NVIDIA_KEY", "NVIDIA_API_KEY", "NVIDIA_NIM_API_KEY"):
         missing.append("NVIDIA_KEY")
     relevance_provider = os.getenv("POWERMIND_RELEVANCE_PROVIDER", "gemini").strip().lower()
     if use_relevance and relevance_provider == "gemini" and not _gemini_configured():
         missing.append("GEMINI_API_KEY_1")
-    return missing
+    return list(dict.fromkeys(missing))
 
 
 def _missing_for_ingest() -> list[str]:

@@ -9,8 +9,10 @@ secret checklist or as a local `.env` template.
 For the MCP `retrieve_evidence` tool with `use_relevance=false`, the minimum is:
 
 ```env
-NVIDIA_KEY="<your-nvidia-api-key>"
-NVIDIA_EMBEDDING_MODEL="nvidia/nv-embed-v1"
+POWERMIND_EMBEDDING_PROVIDER="local"
+LOCAL_EMBEDDING_MODEL="BAAI/bge-base-en-v1.5"
+GEMINI_EMBEDDING_MODEL="gemini-embedding-2"
+NVIDIA_EMBEDDING_MODEL="nvidia/nemotron-3.5-embed-1b"
 NVIDIA_VLM_BASE_URL="https://integrate.api.nvidia.com/v1"
 POWERMIND_STORAGE_DIR="/app/service/storage"
 POWERMIND_DEVICE="api"
@@ -34,11 +36,14 @@ POWERMIND_DEVICE="api"
 POWERMIND_LOCAL_ONLY="0"
 PYTHONDONTWRITEBYTECODE="1"
 
-# NVIDIA embeddings and VLM fallback
+# Embeddings (local by default) and NVIDIA answer/vision models
 NVIDIA_KEY="<your-nvidia-api-key>"
-NVIDIA_EMBEDDING_MODEL="nvidia/nv-embed-v1"
-NVIDIA_VLM_MODEL="microsoft/phi-4-multimodal-instruct"
-NVIDIA_GENERATION_MODEL="microsoft/phi-4-multimodal-instruct"
+POWERMIND_EMBEDDING_PROVIDER="local"
+LOCAL_EMBEDDING_MODEL="BAAI/bge-base-en-v1.5"
+GEMINI_EMBEDDING_MODEL="gemini-embedding-2"
+NVIDIA_EMBEDDING_MODEL="nvidia/nemotron-3.5-embed-1b"
+NVIDIA_VLM_MODEL="nvidia/nemotron-3.5-super-vl-120b-a12b"
+NVIDIA_GENERATION_MODEL="nvidia/nemotron-3.5-super-vl-120b-a12b"
 NVIDIA_VLM_BASE_URL="https://integrate.api.nvidia.com/v1"
 
 # Gemini relevance / visual understanding
@@ -48,7 +53,7 @@ GEMINI_API_KEY_3="<optional-gemini-api-key-3>"
 GEMINI_API_KEY_4="<optional-gemini-api-key-4>"
 GEMINI_API_KEY_5="<optional-gemini-api-key-5>"
 GEMINI_API_KEY_6="<optional-gemini-api-key-6>"
-GEMINI_RELEVANCE_MODEL="gemini-2.5-flash"
+GEMINI_RELEVANCE_MODEL="gemini-3.5-flash-lite"
 
 # Mistral OCR
 MISTRAL_API_KEY="<your-mistral-api-key>"
@@ -76,7 +81,7 @@ POWERMIND_INCLUDE_PAGE_IMAGES_IN_ANSWERS="0"
 # Chunking
 POWERMIND_CHUNKING_PROVIDER="rules"
 POWERMIND_CHUNKING_FALLBACK_PROVIDER="none"
-GEMINI_CHUNKING_MODEL="gemini-2.5-flash"
+GEMINI_CHUNKING_MODEL="gemini-3.5-flash-lite"
 GROQ_CHUNKING_MODEL="llama-3.3-70b-versatile"
 
 # Optional verification
@@ -133,7 +138,9 @@ hosted deployment, put the same variables in the platform secret manager.
 
 ## Notes
 
-- `NVIDIA_KEY` is the main required key for retrieval because NVIDIA embeddings are used.
+- Embeddings run locally by default, so retrieval without relevance grading needs no key.
+- `NVIDIA_KEY` is used for answer generation, and for embeddings when `POWERMIND_EMBEDDING_PROVIDER=nvidia`.
+- Changing the embedding model re-embeds stored documents on first use when the vector size differs.
 - Gemini keys are only needed for Gemini relevance grading, Gemini chunking, or Gemini visual understanding.
 - `MISTRAL_API_KEY` is only needed for OCR during ingestion.
 - Avoid duplicate keys in `.env`; the last duplicate value usually wins, which makes debugging painful.

@@ -1,10 +1,11 @@
 [project]
 name = "pramana-rag"
 version = "1.0.0"
-description = "Pramana: production-grade API-first multimodal RAG with NVIDIA embeddings, Mistral OCR, Gemini/NVIDIA VLM, hybrid retrieval, RRF, and CRAG."
+description = "Pramana: production-grade API-first multimodal RAG with local embeddings, Mistral OCR, Gemini/NVIDIA VLM, hybrid retrieval, RRF, and CRAG."
 requires-python = ">=3.10"
 dependencies = [
   "faiss-cpu>=1.8.0",
+  "fastembed>=0.7.0",
   "groq>=0.9.0",
   "google-generativeai>=0.8.5",
   "mistralai>=1.0.0",

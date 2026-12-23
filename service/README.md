@@ -18,7 +18,7 @@ See also:
 
 The default service flow is API-first:
 
-- Embeddings: NVIDIA `nvidia/nv-embed-v1`
+- Embeddings: `BAAI/bge-base-en-v1.5`, which runs locally
 - OCR: Mistral OCR
 - Ingestion page VLM: Gemini first, NVIDIA Phi fallback
 - Retrieval: BM25 + keyword + dense FAISS + RRF
@@ -46,9 +46,12 @@ POWERMIND_STORAGE_DIR="D:\PowerMind\service\storage"
 POWERMIND_DEVICE="api"
 
 NVIDIA_KEY="..."
-NVIDIA_EMBEDDING_MODEL="nvidia/nv-embed-v1"
-NVIDIA_VLM_MODEL="microsoft/phi-4-multimodal-instruct"
-NVIDIA_GENERATION_MODEL="microsoft/phi-4-multimodal-instruct"
+POWERMIND_EMBEDDING_PROVIDER="local"
+LOCAL_EMBEDDING_MODEL="BAAI/bge-base-en-v1.5"
+GEMINI_EMBEDDING_MODEL="gemini-embedding-2"
+NVIDIA_EMBEDDING_MODEL="nvidia/nemotron-3.5-embed-1b"
+NVIDIA_VLM_MODEL="nvidia/nemotron-3.5-super-vl-120b-a12b"
+NVIDIA_GENERATION_MODEL="nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 MISTRAL_API_KEY="..."
 

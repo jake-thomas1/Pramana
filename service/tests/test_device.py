@@ -6,9 +6,9 @@ def test_default_device_is_gpu():
     assert RAGConfig().cuda_arch == "sm_120"
 
 
-def test_defaults_use_e5_and_gemini_crag_only():
+def test_defaults_use_local_embeddings_and_gemini_crag():
     config = RAGConfig()
 
-    assert config.dense_embedding_model == "E5_Small"
+    assert config.embedding_provider == "local"
     assert config.relevance_provider == "gemini"
     assert config.chunking_fallback_provider == "none"

@@ -70,7 +70,11 @@ COPY powermind_rag/ /app/powermind_rag/
 ENV PATH="/app/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    POWERMIND_STORAGE_DIR="/app/service/storage"
+    POWERMIND_STORAGE_DIR="/app/service/storage" \
+    FASTEMBED_CACHE_PATH="/app/models/fastembed"
+
+# Bake in the default embedding model so containers start without downloading it.
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-base-en-v1.5', cache_dir='/app/models/fastembed')"
 
 # Create directories for volumes
 RUN mkdir -p /app/service/storage \

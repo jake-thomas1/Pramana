@@ -10,7 +10,7 @@ from typing import Any
 
 from powermind_rag.config import RAGConfig
 from powermind_rag.device import resolve_device
-from powermind_rag.embeddings import DenseEmbedder
+from powermind_rag.embeddings import DenseEmbedder, GeminiEmbedder, LocalEmbedder
 from powermind_rag.llm import (
     ChatLLM,
     FallbackChatLLM,
@@ -59,13 +59,7 @@ class MultimodalRAGPipeline:
     def __init__(self, config: RAGConfig | None = None):
         self.config = config or RAGConfig.from_env()
         self.device = resolve_device(self.config.device)
-        self.embedder = DenseEmbedder(
-            self.config.nvidia_embedding_model,
-            api_key=self.config.nvidia_api_key,
-            base_url=self.config.nvidia_vlm_base_url,
-            batch_size=self.config.nvidia_embedding_batch_size,
-            timeout_seconds=self.config.nvidia_embedding_timeout_seconds,
-        )
+        self.embedder = self._build_embedder()
         self.text_index = HybridTextIndex(self.embedder)
         self.visual_index: Any | None = None
         self.text_records: list[TextChunkRecord] = []
@@ -77,6 +71,24 @@ class MultimodalRAGPipeline:
             GeminiVisualPageAnalyzer | NvidiaFirstVisualPageAnalyzer | NvidiaVisualPageAnalyzer | None
         ) = None
         self.last_ingest_report: dict[str, object] = {}
+
+    def _build_embedder(self) -> DenseEmbedder:
+        if self.config.embedding_provider == "local":
+            return LocalEmbedder(self.config.local_embedding_model)
+        if self.config.embedding_provider == "gemini":
+            return GeminiEmbedder(
+                self.config.gemini_embedding_model,
+                api_keys=self.config.gemini_api_keys,
+            )
+        if self.config.embedding_provider == "nvidia":
+            return DenseEmbedder(
+                self.config.nvidia_embedding_model,
+                api_key=self.config.nvidia_api_key,
+                base_url=self.config.nvidia_vlm_base_url,
+                batch_size=self.config.nvidia_embedding_batch_size,
+                timeout_seconds=self.config.nvidia_embedding_timeout_seconds,
+            )
+        raise RuntimeError("Unsupported POWERMIND_EMBEDDING_PROVIDER. Use 'local', 'gemini', or 'nvidia'.")
 
     def ingest_pdf(
         self,
@@ -94,6 +106,7 @@ class MultimodalRAGPipeline:
         tables_by_page = defaultdict(str)
         visual_markdown_by_page: dict[int, str] = {}
         visual_failures: list[dict[str, object]] = []
+        ocr_error: str | None = None
         should_render_pages = bool(self.config.mistral_api_key) or self.config.enable_visual_understanding
         image_paths = []
         if should_render_pages:
@@ -115,8 +128,13 @@ class MultimodalRAGPipeline:
                 server_url=self.config.mistral_server_url,
                 timeout_ms=self.config.mistral_timeout_ms,
             )
-            for table in ocr.extract_markdown_tables(image_paths):
-                tables_by_page[table.page_number] += table.markdown + "\n\n"
+            try:
+                for table in ocr.extract_markdown_tables(image_paths):
+                    tables_by_page[table.page_number] += table.markdown + "\n\n"
+            except RuntimeError as exc:
+                # OCR only adds detail; PDF text and page analysis still work without it.
+                ocr_error = f"{exc} {exc.__cause__ or ''}".strip()
+                print(f"Continuing without Mistral OCR. Reason: {ocr_error}", flush=True)
         if self.config.enable_colpali_visual_index:
             self._visual_index().build(image_paths, document_id=document_id, metadata=metadata or {})
             if self.visual_index is not None:
@@ -160,11 +178,10 @@ class MultimodalRAGPipeline:
                     f"This chunk is from {doc_type}, {section}, describing {context}. "
                     "It may include PDF text, OCR table text, or visual page analysis."
                 )
-                embedding = self.embedder.encode([proposition])[0].tolist()
                 records.append(
                     TextChunkRecord(
                         text=proposition,
-                        embedding=embedding,
+                        embedding=[],
                         chunk_id=chunk_id,
                         document_id=document_id,
                         page_number=page.page_number,
@@ -174,6 +191,11 @@ class MultimodalRAGPipeline:
                     )
                 )
                 chunk_counter += 1
+        embeddings = self.embedder.encode_passages([record.text for record in records])
+        records = [
+            replace(record, embedding=embedding.tolist())
+            for record, embedding in zip(records, embeddings)
+        ]
         self.text_records.extend(records)
         self.text_index.build(self.text_records)
         save_text_records(records, base_dir / "text_records.json")
@@ -184,6 +206,7 @@ class MultimodalRAGPipeline:
             "visual_pages_succeeded": len(visual_markdown_by_page),
             "visual_pages_failed": len(visual_failures),
             "visual_failures": visual_failures,
+            "ocr_error": ocr_error,
         }
         return self.last_ingest_report
 
@@ -232,8 +255,8 @@ class MultimodalRAGPipeline:
 
         print(
             f"Embedding dimension mismatch in {text_path}: found {sorted(current_dims)} "
-            f"but current embedder {self.config.nvidia_embedding_model} uses {expected_dim}. "
-            "Re-embedding stored chunks with NVIDIA and saving them back...",
+            f"but current embedder {self.embedder.model_name} uses {expected_dim}. "
+            "Re-embedding stored chunks and saving them back...",
             flush=True,
         )
         texts = [record.text for record in records]

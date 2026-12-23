@@ -2,7 +2,7 @@
 
 Pramana is an explainable multimodal RAG system for high-stakes document QA. It is designed for reports, board documents, financial decks, and visually dense PDFs where important facts may appear in normal text, tables, diagrams, charts, infographics, or page layout.
 
-The production pipeline lives in `service/src/powermind_rag` and is API-first by default: NVIDIA-hosted embeddings, Mistral OCR, Gemini/NVIDIA VLM page understanding, Gemini CRAG relevance grading, and NVIDIA/Gemini final visual fallback.
+The production pipeline lives in `service/src/powermind_rag` and is API-first by default: local embeddings, Mistral OCR, Gemini/NVIDIA VLM page understanding, Gemini CRAG relevance grading, and NVIDIA/Gemini final visual fallback.
 
 Pramana also runs as an MCP server. See the [MCP integration guide](docs/mcp_server.md) and [environment format](docs/env_format.md).
 
@@ -14,7 +14,7 @@ Pramana also runs as an MCP server. See the [MCP integration guide](docs/mcp_ser
 - Runs visual page understanding during ingestion:
   - Ingestion VLM order: Gemini first, NVIDIA Phi fallback.
   - Failed pages are recorded in `visual_page_failures.json`.
-- Embeds chunks with NVIDIA `nvidia/nv-embed-v1`.
+- Embeds chunks with `BAAI/bge-base-en-v1.5`, which runs locally.
 - Retrieves with BM25, keyword search, dense FAISS search, and Reciprocal Rank Fusion.
 - Applies CRAG relevance grading before answer generation.
 - Generates grounded answers with citations like `[p3:c12]`.
@@ -74,7 +74,7 @@ PDF
  |
 chunk factual propositions
  |
-NVIDIA nv-embed-v1 embeddings
+bge-base-en-v1.5 local embeddings
  |
 service/storage/<document_id>/text_records.json
  |
@@ -117,9 +117,12 @@ POWERMIND_STORAGE_DIR="D:\PowerMind\service\storage"
 POWERMIND_DEVICE="api"
 
 NVIDIA_KEY="..."
-NVIDIA_EMBEDDING_MODEL="nvidia/nv-embed-v1"
-NVIDIA_VLM_MODEL="microsoft/phi-4-multimodal-instruct"
-NVIDIA_GENERATION_MODEL="microsoft/phi-4-multimodal-instruct"
+POWERMIND_EMBEDDING_PROVIDER="local"
+LOCAL_EMBEDDING_MODEL="BAAI/bge-base-en-v1.5"
+GEMINI_EMBEDDING_MODEL="gemini-embedding-2"
+NVIDIA_EMBEDDING_MODEL="nvidia/nemotron-3.5-embed-1b"
+NVIDIA_VLM_MODEL="nvidia/nemotron-3.5-super-vl-120b-a12b"
+NVIDIA_GENERATION_MODEL="nvidia/nemotron-3.5-super-vl-120b-a12b"
 NVIDIA_VLM_BASE_URL="https://integrate.api.nvidia.com/v1"
 
 MISTRAL_API_KEY="..."
@@ -131,7 +134,7 @@ GEMINI_API_KEY_3="..."
 GEMINI_API_KEY_4="..."
 GEMINI_API_KEY_5="..."
 GEMINI_API_KEY_6="..."
-GEMINI_RELEVANCE_MODEL="gemini-2.5-flash"
+GEMINI_RELEVANCE_MODEL="gemini-3.5-flash-lite"
 
 POWERMIND_ENABLE_VISUAL_UNDERSTANDING="true"
 POWERMIND_VISUAL_UNDERSTANDING_PROVIDER="gemini_nvidia"

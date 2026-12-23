@@ -275,9 +275,9 @@ class NvidiaChatLLM:
         image_paths: list[Path],
         max_new_tokens: int = 512,
     ) -> str:
-        content = user
+        content = [{"type": "text", "text": user}]
         for image_path in image_paths:
-            content += f'\n\n<img src="{_image_data_url(image_path)}" />'
+            content.append({"type": "image_url", "image_url": {"url": _image_data_url(image_path)}})
         payload = {
             "model": self.model_name,
             "messages": [
@@ -286,6 +286,8 @@ class NvidiaChatLLM:
             ],
             "temperature": 0,
             "max_tokens": max_new_tokens,
+            # Reasoning would use up max_tokens before the answer starts.
+            "chat_template_kwargs": {"enable_thinking": False},
         }
         req = request.Request(
             f"{self.base_url}/chat/completions",
@@ -312,7 +314,10 @@ class NvidiaChatLLM:
         if not choices:
             raise RuntimeError(f"NVIDIA {self.model_name} returned no choices: {data}")
         message = choices[0].get("message") or {}
-        return (message.get("content") or "").strip()
+        text = (message.get("content") or "").strip()
+        if not text:
+            raise RuntimeError(f"NVIDIA {self.model_name} returned an empty answer.")
+        return text
 
 
 class GeminiChatLLM:

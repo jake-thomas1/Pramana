@@ -60,6 +60,7 @@ class NvidiaVisualPageAnalyzer:
             "model": self.model_name,
             "temperature": 0,
             "max_tokens": self.max_tokens,
+            "chat_template_kwargs": {"enable_thinking": False},
             "messages": [
                 {
                     "role": "system",
@@ -73,7 +74,10 @@ class NvidiaVisualPageAnalyzer:
                 },
                 {
                     "role": "user",
-                    "content": f'{prompt}\n\n<img src="{image_data_url}" />',
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": image_data_url}},
+                    ],
                 },
             ],
         }

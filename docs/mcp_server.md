@@ -93,7 +93,7 @@ Example `configure_environment` payload:
 
 Common variables:
 
-- `NVIDIA_KEY`: required for NVIDIA embeddings during retrieval and ingestion.
+- `NVIDIA_KEY`: used for answer generation, and for embeddings when `POWERMIND_EMBEDDING_PROVIDER=nvidia`.
 - `GEMINI_API_KEY_1`: required when Gemini relevance grading or Gemini visual understanding is enabled.
 - `MISTRAL_API_KEY`: optional; used for Mistral OCR during ingestion if present.
 - `POWERMIND_STORAGE_DIR`: optional; defaults from the app config.
@@ -107,7 +107,7 @@ secret manager or environment settings.
 
 - `environment_status()`: reports configured and missing environment variables without returning secret values.
 - `configure_environment(env)`: sets allowed Pramana environment variables in the running server process.
-- `retrieve_evidence(query, top_k, use_relevance)`: returns cited text/image evidence for host-side answering. `use_relevance` defaults to `false`, so normal retrieval only needs the NVIDIA embedding key.
+- `retrieve_evidence(query, top_k, use_relevance)`: returns cited text/image evidence for host-side answering. `use_relevance` defaults to `false`, so normal retrieval needs no API key.
 - `ingest_pdf(pdf_path, doc_type, section, context)`: ingests a PDF into Pramana storage.
 - `list_documents()`: lists stored documents.
 

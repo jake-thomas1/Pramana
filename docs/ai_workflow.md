@@ -21,10 +21,10 @@ Steps:
 3. Run Mistral OCR for table and layout-heavy content.
 4. Run visual page understanding when enabled:
    - Primary: Gemini (`POWERMIND_VISUAL_UNDERSTANDING_PROVIDER=gemini_nvidia`)
-   - Fallback: NVIDIA `microsoft/phi-4-multimodal-instruct`
+   - Fallback: NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b`
 5. Combine page text, OCR tables, and visual analysis.
 6. Split content into factual propositions.
-7. Embed propositions with NVIDIA `nvidia/nv-embed-v1`.
+7. Embed propositions with `BAAI/bge-base-en-v1.5`, which runs locally.
 8. Save records under `service/storage/<document_id>/`.
 
 Generated files:
@@ -42,7 +42,7 @@ At query time Pramana loads `text_records.json` and builds in-memory indexes:
 
 - BM25 lexical index
 - keyword search
-- FAISS dense index over NVIDIA embeddings
+- FAISS dense index over the embeddings
 
 The query is embedded with the same NVIDIA model. If stored records were created with an older embedding dimension, Pramana re-embeds them once and saves the upgraded records.
 
