@@ -11,6 +11,7 @@ import operator
 import re
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -18,6 +19,7 @@ from typing import Any
 from powermind_rag.grounding import stated_numbers
 from powermind_rag.pipeline import NOT_FOUND, MultimodalRAGPipeline, _trim_generation_text
 from powermind_rag.schema import Answer, RetrievedChunk
+from powermind_rag.whole_document import answer_from_every_page, load_pages
 
 MAX_STEPS = 12
 MAX_IMAGE_LOOKS = 2
@@ -150,6 +152,13 @@ class DocumentAgent:
         ]
         # 100 turns up in every percentage calculation.
         self.known_numbers |= stated_numbers(question) | {"100"}
+        pages = load_pages(self.pipeline.config.storage_dir, self.pipeline.text_records, self.document_ids)
+        whole = answer_from_every_page(self.pipeline._generation_llm(), question, pages)
+        if whole is not None:
+            yield {"type": "step", "tool": "read_page", "title": f"Read all {len(pages)} pages", "detail": "This question needs the whole document"}
+            timings = {"total": perf_counter() - started, "steps": 1}
+            yield {"type": "answer", "unverified": [], "answer": replace(whole, timings=timings)}
+            return
         llm = self.pipeline._agent_llm()
         steps = 0
         corrected = False

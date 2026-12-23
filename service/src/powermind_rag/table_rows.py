@@ -127,18 +127,25 @@ def _columns(rows: list[Row]) -> list[float]:
     return [sum(cluster) / len(cluster) for cluster in clusters]
 
 
-def render_table(rows: list[Row], title: str = "") -> list[str]:
+def render_table(rows: list[Row], title: str = "", max_chars: int | None = MAX_TABLE_CHARS) -> list[str]:
     """Write a table as text, repeating its headings whenever it has to be split."""
     columns = _columns(rows)
     first_value = min(cell.x0 for row in rows if row.has_values for cell in row.numbers)
+    last_value = max(cell.x1 for row in rows if row.has_values for cell in row.numbers)
     lines = []
     for row in rows:
         slots = [""] * (len(columns) + 1)
+        remarks = []
         for cell in row.cells:
             slot = 0
+            if cell.x0 >= last_value and not cell.is_number:
+                # Text to the right of every value, such as a remark, must not join the last value.
+                remarks.append(cell.text)
+                continue
             if cell.is_number or cell.center >= first_value:
                 slot = 1 + min(range(len(columns)), key=lambda index: abs(columns[index] - cell.center))
             slots[slot] = f"{slots[slot]} {cell.text}".strip()
+        slots += [" ".join(remarks)] if remarks else []
         # A line of prose or a title is not a table row.
         lines.append(slots[0] if not any(slots[1:]) else "| " + " | ".join(slots) + " |")
     first = next(index for index, row in enumerate(rows) if row.has_values)
@@ -147,7 +154,7 @@ def render_table(rows: list[Row], title: str = "") -> list[str]:
     current: list[str] = []
     label = period = ""
     for row, line in zip(rows[first:], lines[first:]):
-        if current and len("\n".join([*heading, *current, line])) > MAX_TABLE_CHARS:
+        if current and max_chars and len("\n".join([*heading, *current, line])) > max_chars:
             parts.append("\n".join([*heading, *current]))
             carried = [period, label] if row.numbers else [period]
             current = [item for item in dict.fromkeys(carried) if item]
@@ -181,3 +188,17 @@ def _page_title(page) -> str:
             if size > best_size and 12 <= len(text) <= 80 and sum(char.isalpha() for char in text) > 8:
                 best, best_size = text, size
     return best
+
+
+def page_layout_text(page) -> str:
+    """The whole page from top to bottom, with tables lined up under their headings."""
+    rows = page_rows(page.get_text("words"))
+    lines: list[str] = []
+    next_row = 0
+    for table in split_tables(rows):
+        start = next(index for index in range(next_row, len(rows)) if rows[index] is table[0])
+        lines += [" | ".join(cell.text for cell in row.cells) for row in rows[next_row:start]]
+        lines += render_table(table, max_chars=None)
+        next_row = start + len(table)
+    lines += [" | ".join(cell.text for cell in row.cells) for row in rows[next_row:]]
+    return "\n".join(lines)

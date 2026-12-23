@@ -52,6 +52,7 @@ def make_agent(tmp_path):
         pipeline.visual_index = None
         llm = ScriptedLLM(*replies)
         pipeline._agent_llm = lambda: llm
+        pipeline._generation_llm = lambda: None  # these questions never need every page
         return DocumentAgent(pipeline, list(documents)), llm
 
     return build

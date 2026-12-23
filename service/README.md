@@ -147,3 +147,7 @@ For questions that need several facts or a calculation, `powermind_rag.agent` le
 - Every figure and citation in the answer is checked against what the tools returned. Unsupported ones are sent back once, then flagged to the reader.
 - `POST /agent/ask` streams each step as a JSON line.
 - Compare modes with `python -m powermind_rag.evals --suite multistep --mode agent`.
+
+## Questions that need every page
+
+Search returns the few best passages, so it cannot answer "list all…", "how many…", "average…" or "summarise". For these, `powermind_rag.whole_document` has the model copy the records from each page. Filtering, counting and sorting are then done in code. Values that are not on the page are rejected, and the answer says so if a page could not be read.

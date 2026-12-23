@@ -27,6 +27,7 @@ from powermind_rag.rrf import reciprocal_rank_fusion
 from powermind_rag.schema import Answer, RetrievedChunk, TextChunkRecord
 from powermind_rag.text_index import HybridTextIndex, load_text_records, save_text_records
 from powermind_rag.verifier import LettuceClaimVerifier
+from powermind_rag.whole_document import answer_from_every_page, load_pages, save_page_text
 from powermind_rag.visual_understanding import (
     GeminiVisualPageAnalyzer,
     NvidiaFirstVisualPageAnalyzer,
@@ -212,6 +213,7 @@ class MultimodalRAGPipeline:
         self.text_records.extend(records)
         self.text_index.build(self.text_records)
         save_text_records(records, base_dir / "text_records.json")
+        save_page_text(pdf_path, base_dir)
         self.last_ingest_report = {
             "document_id": document_id,
             "pdf": str(pdf_path),
@@ -303,6 +305,11 @@ class MultimodalRAGPipeline:
             load_start = perf_counter()
             self.load_from_storage()
             timings["storage_load"] = perf_counter() - load_start
+        if not self.config.local_only:
+            pages = load_pages(self.config.storage_dir, self.text_records, document_ids)
+            whole = answer_from_every_page(self._generation_llm(), query, pages)
+            if whole is not None:
+                return finalize(text=whole.text, retrieved=whole.retrieved)
         expansion_start = perf_counter()
         expanded_query, keyword_terms = _expand_query(query)
         timings["query_expansion"] = perf_counter() - expansion_start
