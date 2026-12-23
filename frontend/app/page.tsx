@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import ChatInterface from '@/components/ChatInterface'
 import SourcesPanel from '@/components/SourcesPanel'
+import type { AgentStep } from '@/components/AgentSteps'
 
 export interface UploadedSource {
   id: string
@@ -31,6 +32,9 @@ export interface StoredChatMessage {
   timestamp: string
   citations?: Citation[]
   sources?: string[]
+  // Set when agent mode wrote the answer
+  steps?: AgentStep[]
+  unverified?: string[]
   isError?: boolean
 }
 

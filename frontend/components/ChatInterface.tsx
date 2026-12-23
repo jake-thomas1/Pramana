@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { ArrowUp, BarChart3, Check, Copy, FileText, Loader2, PanelLeft, SquarePen } from 'lucide-react'
+import { ArrowUp, BarChart3, Check, ChevronRight, Copy, FileText, ListTree, Loader2, PanelLeft, SquarePen, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Citation, StoredChatMessage, UploadedSource } from '@/app/page'
+import AgentSteps, { type AgentStep } from './AgentSteps'
 import AnswerMarkdown from './AnswerMarkdown'
 import ThemeToggle from './ThemeToggle'
 
@@ -30,6 +31,33 @@ const suggestions = [
   'List the most important figures in a table',
   'What does this document say about risks?',
 ]
+
+const agentSuggestions = [
+  'Which business grew fastest, and by how much?',
+  'What share of the total came from the largest segment?',
+  'Compare the two most recent periods and explain the change',
+]
+
+const AGENT_MODE_KEY = 'pramana-agent-mode'
+
+type AgentEvent =
+  | ({ type: 'step' } & AgentStep)
+  | { type: 'answer'; answer: string; sources: RetrievedChunk[]; unverified: string[] }
+  | { type: 'error'; error: string }
+
+/** Read a stream that carries one JSON object per line. */
+async function readEvents(response: Response, onEvent: (event: AgentEvent) => void) {
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    buffer += value ?? ''
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    lines.filter(Boolean).forEach((line) => onEvent(JSON.parse(line)))
+    if (done) return
+  }
+}
 
 const getSelectionLabel = (sources: UploadedSource[]) => {
   if (sources.length === 0) return 'No files selected'
@@ -87,6 +115,9 @@ export default function ChatInterface({
   const [messages, setMessages] = useState<StoredChatMessage[]>(initialMessages)
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [isAgent, setIsAgent] = useState(false)
+  // Steps of the answer being worked on; null when the agent is not running
+  const [liveSteps, setLiveSteps] = useState<AgentStep[] | null>(null)
   // A question asked while its files are still being read; it is sent once they are ready
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -100,6 +131,15 @@ export default function ChatInterface({
   const isBusy = isLoading || queuedQuestion !== null
 
   useEffect(() => {
+    setIsAgent(window.localStorage.getItem(AGENT_MODE_KEY) === 'on')
+  }, [])
+
+  const toggleAgent = () => {
+    window.localStorage.setItem(AGENT_MODE_KEY, isAgent ? 'off' : 'on')
+    setIsAgent(!isAgent)
+  }
+
+  useEffect(() => {
     const signature = JSON.stringify(initialMessages)
     if (signature === lastSavedMessagesRef.current) return
     lastSavedMessagesRef.current = signature
@@ -111,7 +151,7 @@ export default function ChatInterface({
     const answered = messages[messages.length - 1]?.type === 'assistant'
     if (answered) lastQuestionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     else messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [messages, isBusy])
+  }, [messages, isBusy, liveSteps?.length])
 
   useEffect(() => {
     const firstQuestion = messages.find((message) => message.type === 'user')
@@ -153,15 +193,55 @@ export default function ChatInterface({
     }
   }, [])
 
+  const askAgent = useCallback(async (question: string, sources: UploadedSource[]) => {
+    setIsLoading(true)
+    setLiveSteps([])
+    const steps: AgentStep[] = []
+    let answered = false
+    try {
+      const response = await fetch('/api/agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: question, documentIds: sources.map((source) => source.documentId) }),
+      })
+      if (!response.ok) throw new Error((await response.json()).error)
+      await readEvents(response, (event) => {
+        if (event.type === 'error') throw new Error(event.error)
+        if (event.type === 'step') {
+          steps.push({ tool: event.tool, title: event.title, detail: event.detail })
+          setLiveSteps([...steps])
+          return
+        }
+        answered = true
+        addMessage({
+          type: 'assistant',
+          content: event.answer,
+          citations: toCitations(event.sources, sources),
+          steps,
+          unverified: event.unverified,
+        })
+      })
+      if (!answered) throw new Error('The connection closed before the answer was finished.')
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      addMessage({ type: 'assistant', content: `Sorry, I could not answer that. ${reason}`.trim(), steps, isError: true })
+    } finally {
+      setLiveSteps(null)
+      setIsLoading(false)
+    }
+  }, [])
+
+  const answer = isAgent ? askAgent : ask
+
   useEffect(() => {
     if (queuedQuestion === null || processingSources.length > 0) return
     setQueuedQuestion(null)
     if (readySources.length > 0) {
-      ask(queuedQuestion, readySources)
+      answer(queuedQuestion, readySources)
     } else {
       addMessage({ type: 'assistant', content: 'None of the selected files could be read. Choose another file and ask again.', isError: true })
     }
-  }, [ask, processingSources.length, queuedQuestion, readySources])
+  }, [answer, processingSources.length, queuedQuestion, readySources])
 
   const send = (text: string) => {
     const question = text.trim()
@@ -174,7 +254,7 @@ export default function ChatInterface({
     addMessage({ type: 'user', content: question })
     setInput('')
     if (processingSources.length > 0) setQueuedQuestion(question)
-    else ask(question, readySources)
+    else answer(question, readySources)
   }
 
   const openCitation = (citations: Citation[] = [], page: number, label: string) => {
@@ -211,7 +291,7 @@ export default function ChatInterface({
                 Ask about the files you have selected. Answers cite the page they came from, so you can check them.
               </p>
               <div className="mt-8 flex flex-col divide-y border-y">
-                {suggestions.map((suggestion) => (
+                {(isAgent ? agentSuggestions : suggestions).map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
@@ -240,6 +320,15 @@ export default function ChatInterface({
                 </p>
               ) : (
                 <article className="min-w-0">
+                  {message.steps && message.steps.length > 0 && (
+                    <details className="group mb-5 rounded-xl border bg-panel">
+                      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-2.5 text-sm text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+                        <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
+                        Worked through {message.steps.length} {message.steps.length === 1 ? 'step' : 'steps'}
+                      </summary>
+                      <div className="border-t px-4 py-4"><AgentSteps steps={message.steps} /></div>
+                    </details>
+                  )}
                   {message.isError ? (
                     <p className="break-words rounded-xl border border-danger/40 bg-danger/5 px-4 py-3 text-danger">{message.content}</p>
                   ) : (
@@ -247,6 +336,13 @@ export default function ChatInterface({
                       content={message.content}
                       onCitationClick={(page, label) => openCitation(message.citations, page, label)}
                     />
+                  )}
+
+                  {message.unverified && message.unverified.length > 0 && (
+                    <p className="mt-4 flex gap-2 rounded-lg bg-cite/10 px-3 py-2 text-sm text-cite">
+                      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span className="min-w-0 break-words">Not found in your files, so check before using: {message.unverified.join(', ')}</span>
+                    </p>
                   )}
 
                   {message.citations && message.citations.length > 0 && (
@@ -279,12 +375,15 @@ export default function ChatInterface({
             </motion.div>
           ))}
 
+          {liveSteps && liveSteps.length > 0 && <AgentSteps steps={liveSteps} />}
           {isBusy && (
             <p className="flex items-center gap-3 text-sm text-muted" role="status">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
               {queuedQuestion !== null
                 ? `Still reading ${getSelectionLabel(processingSources)}. Your question will be answered when it is ready.`
-                : 'Searching your files and checking the evidence…'}
+                : liveSteps
+                  ? 'Working out the next step…'
+                  : 'Searching your files and checking the evidence…'}
             </p>
           )}
           <div ref={messagesEndRef} />
@@ -297,8 +396,19 @@ export default function ChatInterface({
             event.preventDefault()
             send(input)
           }}
-          className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border bg-panel p-2 pl-4 shadow-sm transition-colors focus-within:border-accent"
+          className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border bg-panel p-2 shadow-sm transition-colors focus-within:border-accent"
         >
+          <button
+            type="button"
+            onClick={toggleAgent}
+            aria-pressed={isAgent}
+            disabled={isBusy}
+            title="Agent mode searches in steps, reads charts and calculates. It takes longer."
+            className={`mb-0.5 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors disabled:opacity-60 ${isAgent ? 'border-accent bg-accent/10 text-accent' : 'text-muted hover:text-ink'}`}
+          >
+            <ListTree className="h-4 w-4" />
+            Agent
+          </button>
           <textarea
             ref={textareaRef}
             value={input}
@@ -309,9 +419,9 @@ export default function ChatInterface({
                 send(input)
               }
             }}
-            placeholder="Ask about your documents"
+            placeholder={isAgent ? 'Ask something that takes a few steps' : 'Ask about your documents'}
             aria-label="Your question"
-            className="flex-1 resize-none bg-transparent py-2 leading-6 text-ink placeholder:text-muted focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="min-w-0 flex-1 resize-none bg-transparent pl-1 py-2 leading-6 text-ink placeholder:text-muted focus-visible:ring-0 focus-visible:ring-offset-0"
             rows={1}
           />
           <button

@@ -131,3 +131,19 @@ Reports are saved in `service/evals/results/`. Failed API calls are counted sepa
 ### Rebuilding a stored report
 
 `python -m powermind_rag.rebuild data/report.pdf` (from `service/`) re-reads a PDF without calling any API. Tables are rebuilt from word positions, and AI page descriptions are kept only when their numbers appear in the PDF.
+
+## Agent mode
+
+For questions that need several facts or a calculation, `powermind_rag.agent` lets the model choose its own steps through native tool calls:
+
+| Tool | What it does |
+|---|---|
+| `search` | Hybrid search, spread across pages |
+| `read_page` | All text and tables on one page |
+| `look_at_page` | Reads a chart from the page picture |
+| `calculate` | Exact arithmetic, without running code |
+
+- All tools are read-only, limited to the selected documents, and capped at 12 steps.
+- Every figure and citation in the answer is checked against what the tools returned. Unsupported ones are sent back once, then flagged to the reader.
+- `POST /agent/ask` streams each step as a JSON line.
+- Compare modes with `python -m powermind_rag.evals --suite multistep --mode agent`.

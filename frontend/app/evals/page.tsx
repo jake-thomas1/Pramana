@@ -7,6 +7,8 @@ import { toast } from 'sonner'
 import AnswerMarkdown from '@/components/AnswerMarkdown'
 import ThemeToggle from '@/components/ThemeToggle'
 
+type Suite = 'core' | 'multistep'
+type Mode = 'standard' | 'agent'
 type Outcome = 'correct' | 'wrong' | 'refused' | 'error'
 
 interface Result {
@@ -25,6 +27,8 @@ interface Report {
   created_at: string
   commit: string | null
   note: string
+  suite: Suite
+  mode: Mode
   models: Record<string, string>
   summary: {
     scored: number
@@ -49,8 +53,12 @@ const categoryLabels: Record<string, string> = {
   text: 'Facts in text',
   table: 'Values in tables',
   reasoning: 'Compare or calculate',
+  multistep: 'Several steps',
   unanswerable: 'Not in the documents',
 }
+
+const suiteLabels: Record<Suite, string> = { core: 'Everyday questions', multistep: 'Multi-step questions' }
+const modeLabels: Record<Mode, string> = { standard: 'Normal mode', agent: 'Agent mode' }
 
 const outcomes: Record<Outcome, { label: string; icon: typeof Check; className: string }> = {
   correct: { label: 'Correct', icon: Check, className: 'text-accent' },
@@ -92,6 +100,8 @@ export default function EvalsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [onlyMisses, setOnlyMisses] = useState(false)
   const [note, setNote] = useState('')
+  const [suite, setSuite] = useState<Suite>('core')
+  const [mode, setMode] = useState<Mode>('standard')
 
   const load = useCallback(async () => {
     const response = await fetch('/api/evals').catch(() => null)
@@ -117,7 +127,7 @@ export default function EvalsPage() {
     const response = await fetch('/api/evals', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note }),
+      body: JSON.stringify({ note, suite, mode }),
     }).catch(() => null)
     if (!response?.ok) {
       const body = await response?.json().catch(() => null)
@@ -132,14 +142,16 @@ export default function EvalsPage() {
   const reports = data?.reports ?? []
   const index = Math.max(0, reports.findIndex((report) => report.id === selectedId))
   const report = reports[index]
-  const previous = reports[index + 1]
+  // Scores only compare within the same set of questions
+  const previous = reports.slice(index + 1).find((item) => item.suite === report.suite)
 
   const change = (key: 'accuracy' | 'refusal' | 'citation') => {
     const now = report?.summary[key]
     const before = previous?.summary[key]
     if (now == null || before == null) return undefined
+    const versus = previous!.mode === report!.mode ? 'the run before' : modeLabels[previous!.mode].toLowerCase()
     const points = Math.round(now * 100) - Math.round(before * 100)
-    return points === 0 ? 'Same as the run before' : `${points > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(points)} points from the run before`
+    return points === 0 ? `Same as ${versus}` : `${points > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(points)} points from ${versus}`
   }
 
   const results = report?.results.filter((result) => !onlyMisses || result.outcome !== 'correct') ?? []
@@ -173,14 +185,20 @@ export default function EvalsPage() {
               </div>
             </div>
           ) : (
-            <form className="flex w-full gap-2 lg:w-auto" onSubmit={(event) => { event.preventDefault(); start() }}>
+            <form className="flex w-full flex-wrap gap-2 lg:w-[27rem]" onSubmit={(event) => { event.preventDefault(); start() }}>
+              <select value={suite} onChange={(event) => setSuite(event.target.value as Suite)} aria-label="Questions" className="h-10 min-w-0 flex-1 rounded-lg border bg-panel px-2 text-sm">
+                {Object.entries(suiteLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <select value={mode} onChange={(event) => setMode(event.target.value as Mode)} aria-label="Mode" className="h-10 min-w-0 flex-1 rounded-lg border bg-panel px-2 text-sm">
+                {Object.entries(modeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
               <input
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 maxLength={200}
                 aria-label="What changed since the last run"
                 placeholder="What changed? (optional)"
-                className="h-10 min-w-0 flex-1 rounded-lg border bg-panel px-3 text-sm placeholder:text-muted lg:w-60"
+                className="h-10 min-w-0 flex-1 rounded-lg border bg-panel px-3 text-sm placeholder:text-muted"
               />
               <button type="submit" disabled={!data} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-50">
                 <Play className="h-4 w-4" />Run evaluation
@@ -199,7 +217,7 @@ export default function EvalsPage() {
             <section>
               <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
                 <select value={report.id} onChange={(event) => setSelectedId(event.target.value)} aria-label="Evaluation run" className="h-9 max-w-full rounded-lg border bg-panel px-2 text-ink">
-                  {reports.map((item) => <option key={item.id} value={item.id}>{formatDate(item.created_at)}{item.note && ` – ${item.note}`}</option>)}
+                  {reports.map((item) => <option key={item.id} value={item.id}>{`${formatDate(item.created_at)} – ${suiteLabels[item.suite]}, ${modeLabels[item.mode].toLowerCase()}${item.note && ` – ${item.note}`}`}</option>)}
                 </select>
                 {report.commit && <span>Code version {report.commit}</span>}
                 <span>Answers by {report.models.answers}</span>

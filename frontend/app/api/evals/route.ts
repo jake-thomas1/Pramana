@@ -11,11 +11,11 @@ export async function GET() {
 
 /** Start an evaluation. */
 export async function POST(request: NextRequest) {
-  const { note } = await request.json().catch(() => ({}))
+  const { note, suite, mode } = await request.json().catch(() => ({}))
   const response = await callBackend('/evals/run', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note: typeof note === 'string' ? note : '' }),
+    body: JSON.stringify({ note: typeof note === 'string' ? note : '', suite, mode }),
   })
   return response.ok ? NextResponse.json(await response.json()) : errorResponse(response)
 }
