@@ -81,9 +81,10 @@ class IngestedFileResponse(BaseModel):
     status: str
     error: str | None
     created_at: datetime
+    # Size on disk; None when the uploaded file is not on this machine.
+    size: int | None = None
 
     model_config = {"from_attributes": True}
-
 
 
 class IngestListResponse(BaseModel):
@@ -96,7 +97,10 @@ class IngestListResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 class AskRequest(BaseModel):
-    query: str
+    query: str = Field(..., min_length=1)
+    document_ids: list[str] | None = Field(
+        None, description="Only search these documents; omit to search all of them"
+    )
 
 
 class RetrievedChunkResponse(BaseModel):

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, FilePlus2, FileText, MessageSquare, Plus, Search, Square, Trash2 } from 'lucide-react'
 import type { ChatHistoryItem, UploadedSource } from '@/app/page'
 
@@ -28,6 +28,19 @@ const formatFileSize = (bytes: number): string => {
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return `${Math.round((bytes / Math.pow(k, i)) * 100) / 100} ${sizes[i]}`
 }
+
+// Removing a source only hides it here; the ingested document stays on the backend.
+const HIDDEN_SOURCES_STORAGE_KEY = 'powermind-hidden-sources'
+
+const readHiddenSourceIds = (): string[] => {
+  try {
+    return JSON.parse(window.localStorage.getItem(HIDDEN_SOURCES_STORAGE_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+
+const POLL_INTERVAL_MS = 3000
 
 export default function SourcesPanel({
   sources,
@@ -65,34 +78,78 @@ export default function SourcesPanel({
     }
   }, [allSources, selectedSourceIds.length])
 
+  const refreshSources = useCallback(async () => {
+    const response = await fetch('/api/upload').catch(() => null)
+    if (!response?.ok) return
+
+    const hidden = readHiddenSourceIds()
+    const uploaded = ((await response.json()) as UploadedSource[]).filter((source) => !hidden.includes(source.id))
+    const uploadedIds = new Set(uploaded.map((source) => source.id))
+    onSourcesChange((currentSources) => [
+      ...currentSources.filter((source) => !uploadedIds.has(source.id)),
+      ...uploaded,
+    ])
+  }, [onSourcesChange])
+
+  useEffect(() => {
+    refreshSources()
+  }, [refreshSources])
+
+  const isIngesting = allSources.some((source) => source.status === 'uploading')
+  useEffect(() => {
+    if (!isIngesting) return
+    const timer = window.setInterval(refreshSources, POLL_INTERVAL_MS)
+    return () => window.clearInterval(timer)
+  }, [isIngesting, refreshSources])
+
+  const uploadFile = async (file: File) => {
+    const temporaryId = `${file.name}-${Date.now()}-${Math.random()}`
+    onSourcesChange((currentSources) => [
+      ...currentSources,
+      {
+        id: temporaryId,
+        name: file.name,
+        size: file.size,
+        status: 'uploading',
+        uploadedAt: new Date().toLocaleDateString(),
+        previewUrl: URL.createObjectURL(file),
+      },
+    ])
+
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const response = await fetch('/api/upload', { method: 'POST', body })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error)
+
+      const saved = data as UploadedSource
+      // A poll may already have added the saved entry, so drop both before adding it
+      onSourcesChange((currentSources) => [
+        ...currentSources.filter((source) => source.id !== temporaryId && source.id !== saved.id),
+        saved,
+      ])
+      setSelectedSourceIds((currentSelected) => [...currentSelected, saved.id])
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Upload failed'
+      onSourcesChange((currentSources) =>
+        currentSources.map((source) =>
+          source.id === temporaryId ? { ...source, status: 'failed', error: message } : source
+        )
+      )
+    }
+  }
+
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = event.target.files
     if (!selectedFiles?.length) return
 
-    const addedSources = Array.from(selectedFiles).map((file) => ({
-      id: `${file.name}-${Date.now()}`,
-      name: file.name,
-      size: file.size,
-      status: 'uploading' as const,
-      uploadedAt: new Date().toLocaleDateString(),
-      previewUrl: file.type === 'application/pdf' ? URL.createObjectURL(file) : URL.createObjectURL(file),
-    }))
-
-    onSourcesChange((currentSources) => [...currentSources, ...addedSources])
+    Array.from(selectedFiles).forEach(uploadFile)
     event.target.value = ''
-
-    addedSources.forEach((source) => {
-      window.setTimeout(() => {
-        onSourcesChange((currentSources) =>
-          currentSources.map((item) =>
-            item.id === source.id ? { ...item, status: 'completed' as const } : item
-          )
-        )
-      }, 1200)
-    })
   }
 
   const removeSource = (id: string) => {
+    window.localStorage.setItem(HIDDEN_SOURCES_STORAGE_KEY, JSON.stringify([...readHiddenSourceIds(), id]))
     setSelectedSourceIds((currentSelected) => currentSelected.filter((sourceId) => sourceId !== id))
     onSourcesChange((currentSources) => currentSources.filter((source) => source.id !== id))
   }
@@ -220,7 +277,11 @@ export default function SourcesPanel({
                       {formatFileSize(source.size)} · {source.uploadedAt}
                     </p>
                     <p className="mt-2 text-xs text-gray-300">
-                      {source.status === 'completed' ? 'Saved source' : 'Uploading source'}
+                      {source.status === 'completed' && 'Saved source'}
+                      {source.status === 'uploading' && 'Processing, this can take a few minutes'}
+                      {source.status === 'failed' && (
+                        <span className="break-words text-red-300">Failed: {source.error ?? 'unknown error'}</span>
+                      )}
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button

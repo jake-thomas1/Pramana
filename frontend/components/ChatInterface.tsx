@@ -2,17 +2,18 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { ImagePlus, MoreVertical, Plus, Send } from 'lucide-react'
-import type { StoredChatMessage } from '@/app/page'
+import type { StoredChatMessage, UploadedSource } from '@/app/page'
 
 interface Message {
   id: string
   type: 'user' | 'assistant'
   content: string
   timestamp: Date
+  sources?: string[]
 }
 
 interface ChatInterfaceProps {
-  selectedSources: Array<{ id: string; name: string }>
+  selectedSources: UploadedSource[]
   initialMessages?: StoredChatMessage[]
   onNewChat?: () => void
   onMessagesChange?: (messages: StoredChatMessage[], titleHint: string) => void
@@ -23,6 +24,22 @@ const getSelectionLabel = (selectedSources: Array<{ id: string; name: string }>)
   if (selectedSources.length === 1) return selectedSources[0].name
 
   return `${selectedSources.length} files selected`
+}
+
+// "Report.pdf, p. 1, 3" for each document the answer drew on
+const describeSources = (
+  retrieved: Array<{ document_id: string; page_number: number }>,
+  selectedSources: UploadedSource[]
+): string[] => {
+  const pages = new Map<string, Set<number>>()
+  retrieved.forEach(({ document_id, page_number }) => {
+    pages.set(document_id, (pages.get(document_id) ?? new Set<number>()).add(page_number))
+  })
+
+  return Array.from(pages, ([documentId, pageSet]) => {
+    const name = selectedSources.find((source) => source.documentId === documentId)?.name ?? documentId
+    return `${name}, p. ${Array.from(pageSet).sort((a, b) => a - b).join(', ')}`
+  })
 }
 
 const greetingMessage: Message = {
@@ -82,13 +99,14 @@ export default function ChatInterface({
   }, [messages, onMessagesChange])
 
   const handleSendMessage = async () => {
-    if (!input.trim()) return
+    const question = input.trim()
+    if (!question || isLoading) return
 
     // Add user message
     const userMessage: Message = {
       id: Date.now().toString(),
       type: 'user',
-      content: input,
+      content: question,
       timestamp: new Date(),
     }
 
@@ -96,17 +114,34 @@ export default function ChatInterface({
     setInput('')
     setIsLoading(true)
 
-    // Simulate API call
-    setTimeout(() => {
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        type: 'assistant',
-        content: `This is a simulated response to: "${input}". In production, this would query your RAG system and retrieve relevant documents.`,
-        timestamp: new Date(),
-      }
-      setMessages((prev) => [...prev, assistantMessage])
+    const reply = (content: string, sources?: string[]) => {
+      setMessages((prev) => [
+        ...prev,
+        { id: `${Date.now()}-reply`, type: 'assistant', content, timestamp: new Date(), sources },
+      ])
       setIsLoading(false)
-    }, 1500)
+    }
+
+    const documentIds = selectedSources.flatMap((source) =>
+      source.status === 'completed' && source.documentId ? [source.documentId] : []
+    )
+    if (documentIds.length === 0) {
+      reply('None of the selected files are ready yet. Select a file marked "Saved source" and try again.')
+      return
+    }
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: question, documentIds }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error)
+      reply(data.answer, describeSources(data.sources, selectedSources))
+    } catch (error) {
+      reply(`Sorry, I could not answer that. ${error instanceof Error ? error.message : ''}`.trim())
+    }
   }
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -163,6 +198,14 @@ export default function ChatInterface({
                 }`}
               >
                 <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
+                {message.sources && message.sources.length > 0 && (
+                  <div className="mt-3 border-t border-[#313641] pt-2 text-xs text-gray-400">
+                    <p className="font-medium text-gray-300">Sources</p>
+                    {message.sources.map((source) => (
+                      <p key={source} className="mt-1 break-words">{source}</p>
+                    ))}
+                  </div>
+                )}
                 <span className="mt-2 block text-xs opacity-70">{message.timestamp.toLocaleTimeString()}</span>
               </div>
             </div>

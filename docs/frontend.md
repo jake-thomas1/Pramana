@@ -16,6 +16,8 @@ Open:
 http://localhost:3000
 ```
 
+The `/api` routes forward to the FastAPI backend at `BACKEND_URL` (default `http://127.0.0.1:8001`), so start the backend too.
+
 ## Structure
 
 ```text

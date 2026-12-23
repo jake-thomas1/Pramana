@@ -18,6 +18,7 @@ from app.routers import chat, history, ingest, rag
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     init_db()
+    ingest.fail_interrupted_ingests()
     yield
 
 

@@ -246,7 +246,15 @@ class MultimodalRAGPipeline:
         print(f"Re-embedded {len(updated)} chunks in {text_path}.", flush=True)
         return updated
 
-    def answer(self, query: str) -> Answer:
+    @staticmethod
+    def _search_documents(search, query, top_k: int, document_ids: set[str], total: int) -> list[RetrievedChunk]:
+        """Run a text search, optionally keeping only chunks from the given documents."""
+        if not document_ids:
+            return search(query, top_k)
+        hits = search(query, total)
+        return [hit for hit in hits if hit.document_id in document_ids][:top_k]
+
+    def answer(self, query: str, document_ids: list[str] | None = None) -> Answer:
         timings = {name: 0.0 for name in TIMING_KEYS}
         total_start = perf_counter()
 
@@ -264,13 +272,21 @@ class MultimodalRAGPipeline:
         text_top_k = max(self.config.text_top_k, 30) if self.config.local_only else self.config.text_top_k
         final_top_k = max(self.config.final_top_k, 20) if self.config.local_only else self.config.final_top_k
         bm25_start = perf_counter()
-        bm25_hits = self.text_index.bm25_search(expanded_query, text_top_k)
+        wanted = set(document_ids or [])
+        total = len(self.text_records)
+        bm25_hits = self._search_documents(
+            self.text_index.bm25_search, expanded_query, text_top_k, wanted, total
+        )
         timings["bm25_retrieval"] = perf_counter() - bm25_start
         dense_start = perf_counter()
-        dense_hits = self.text_index.dense_search(expanded_query, text_top_k)
+        dense_hits = self._search_documents(
+            self.text_index.dense_search, expanded_query, text_top_k, wanted, total
+        )
         timings["dense_retrieval"] = perf_counter() - dense_start
         keyword_start = perf_counter()
-        keyword_hits = self.text_index.keyword_search(keyword_terms, text_top_k)
+        keyword_hits = self._search_documents(
+            self.text_index.keyword_search, keyword_terms, text_top_k, wanted, total
+        )
         timings["keyword_retrieval"] = perf_counter() - keyword_start
         text_fusion_start = perf_counter()
         text_hits = reciprocal_rank_fusion([keyword_hits, bm25_hits, dense_hits], k=self.config.rrf_k)
@@ -286,6 +302,8 @@ class MultimodalRAGPipeline:
             visual_hits = []
         else:
             visual_hits = self.visual_index.search(query, self.config.visual_top_k)
+            if wanted:
+                visual_hits = [hit for hit in visual_hits if hit.document_id in wanted]
         timings["visual_retrieval"] = perf_counter() - visual_start
         final_fusion_start = perf_counter()
         candidates = reciprocal_rank_fusion([text_hits, visual_hits], k=self.config.rrf_k)[

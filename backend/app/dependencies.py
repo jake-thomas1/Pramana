@@ -30,6 +30,7 @@ def get_db() -> Generator[Session, None, None]:
 # ---------------------------------------------------------------------------
 
 _pipeline_lock = asyncio.Lock()
+_ingest_lock = asyncio.Lock()
 
 
 @lru_cache
@@ -57,6 +58,11 @@ def get_pipeline():  # type: ignore[return]
 
 def get_pipeline_lock() -> asyncio.Lock:
     return _pipeline_lock
+
+
+def get_ingest_lock() -> asyncio.Lock:
+    """Ingests run one at a time, without blocking questions."""
+    return _ingest_lock
 
 
 def get_upload_dir() -> Path:

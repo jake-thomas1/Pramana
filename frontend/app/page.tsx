@@ -11,6 +11,8 @@ export interface UploadedSource {
   status: 'completed' | 'uploading' | 'failed'
   uploadedAt: string
   previewUrl?: string
+  documentId?: string
+  error?: string
 }
 
 export interface StoredChatMessage {
@@ -18,6 +20,7 @@ export interface StoredChatMessage {
   type: 'user' | 'assistant'
   content: string
   timestamp: string
+  sources?: string[]
 }
 
 export interface ChatHistoryItem {
@@ -37,6 +40,7 @@ const defaultSources: UploadedSource[] = [
     status: 'completed',
     uploadedAt: 'Default document',
     previewUrl: '/api/preview/default-ael-earnings-presentation',
+    documentId: 'AEL_Earnings_Presentation_Q2-FY26_copy',
   },
 ]
 

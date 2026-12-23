@@ -13,7 +13,7 @@ The removed backend RAG v2/LangGraph/Pinecone path is no longer part of the acti
 ```powershell
 cd D:\PowerMind\backend
 uv sync
-uv run fastapi dev app/main.py
+uv run fastapi dev app/main.py --port 8001
 ```
 
 Health endpoints:

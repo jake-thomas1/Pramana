@@ -45,13 +45,17 @@ async def ask(request: AskRequest) -> AnswerResponse:
     Single-turn RAG query — no session or history.
     Preserved for backward compatibility with existing integrations.
     """
-    pipeline = get_pipeline()
+    try:
+        pipeline = get_pipeline()
+    except RuntimeError as exc:  # missing API keys
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     lock = get_pipeline_lock()
     try:
         async with lock:
-            answer = await run_in_threadpool(pipeline.answer, request.query)
+            answer = await run_in_threadpool(pipeline.answer, request.query, request.document_ids)
     except RuntimeError as exc:
         if "No ingested records" in str(exc):
             raise HTTPException(status_code=400, detail=str(exc))
-        raise
+        # The pipeline reports failed provider calls (bad key, rate limit) this way.
+        raise HTTPException(status_code=502, detail=str(exc)[:1024]) from exc
     return _serialize_answer(answer)
