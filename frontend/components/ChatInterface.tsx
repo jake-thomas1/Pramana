@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { ArrowUp, Check, Copy, FileText, Loader2, PanelLeft, SquarePen } from 'lucide-react'
+import { ArrowUp, BarChart3, Check, Copy, FileText, Loader2, PanelLeft, SquarePen } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Citation, StoredChatMessage, UploadedSource } from '@/app/page'
 import AnswerMarkdown from './AnswerMarkdown'
@@ -195,6 +196,9 @@ export default function ChatInterface({
         <button type="button" onClick={onNewChat} className="icon-button" aria-label="New chat" title="New chat">
           <SquarePen className="h-[18px] w-[18px]" />
         </button>
+        <Link href="/evals" className="icon-button" aria-label="Evaluation dashboard" title="Evaluation dashboard">
+          <BarChart3 className="h-[18px] w-[18px]" />
+        </Link>
         <ThemeToggle />
       </header>
 

@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
-from app.routers import chat, history, ingest, rag
+from app.routers import chat, evals, history, ingest, rag
 
 
 @asynccontextmanager
@@ -45,6 +45,7 @@ app.include_router(chat.router)
 app.include_router(history.router)
 app.include_router(ingest.router)
 app.include_router(rag.router)
+app.include_router(evals.router)
 
 
 @app.get("/", tags=["health"])

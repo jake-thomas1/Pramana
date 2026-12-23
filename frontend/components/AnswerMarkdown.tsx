@@ -23,10 +23,11 @@ export default function AnswerMarkdown({ content, onCitationClick }: AnswerMarkd
             if (!citation) {
               return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
             }
+            if (!onCitationClick) return <span className="text-xs font-semibold text-cite">{children}</span>
             return (
               <button
                 type="button"
-                onClick={() => onCitationClick?.(Number(citation[1]), citation[2])}
+                onClick={() => onCitationClick(Number(citation[1]), citation[2])}
                 className="mx-0.5 whitespace-nowrap rounded-md bg-cite/10 px-1.5 py-0.5 align-baseline text-xs font-semibold text-cite transition-colors hover:bg-cite/20"
                 title={`Open page ${citation[1]}`}
               >

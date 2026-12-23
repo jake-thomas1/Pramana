@@ -117,3 +117,13 @@ Run the built-in batch:
 cd D:\PowerMind
 python -m powermind_rag.cli ask-batch --output service\outputs\qa_results.md --json-output service\outputs\qa_results.json
 ```
+
+## Evaluation
+
+`service/evals/questions.json` holds 26 questions about the three public reports, with answers and page numbers checked against the PDFs. Scoring is rule-based, so the same answer always gets the same score.
+
+- **Dashboard:** open `/evals` on the website and choose **Run evaluation**. It takes a few minutes and uses the API keys.
+- **Command line:** `python -m powermind_rag.evals --note "what changed"` from `service/`
+- **Search only, no API calls:** add `--retrieval-only`
+
+Reports are saved in `service/evals/results/`. Failed API calls are counted separately, not as wrong answers.

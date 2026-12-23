@@ -1,0 +1,35 @@
+{
+  "documents": {
+    "presentation": {"id": "AEL_Earnings_Presentation_Q2-FY26_copy", "file": "AEL_Earnings_Presentation_Q2-FY26_copy.pdf"},
+    "press": {"id": "AEL_Press_Release_Q2_FY26_copy", "file": "AEL Press Release Q2 FY26_copy.pdf"},
+    "board": {"id": "AELBoardoutcome041120251_copy", "file": "AELBoardoutcome041120251_copy.pdf"}
+  },
+  "questions": [
+    {"id": "T01", "category": "text", "question": "On which two dates did Adani Enterprises send prior intimations before the board meeting of November 4, 2025?", "facts": [["October 28", "28 October", "28th October"], ["October 30", "30 October", "30th October"]], "pages": {"board": [1]}},
+    {"id": "T02", "category": "text", "question": "Under which Standard on Review Engagements did the auditors review the consolidated results?", "facts": [["2410"]], "pages": {"board": [3, 17]}},
+    {"id": "T03", "category": "text", "question": "What is the membership number of company secretary Jatin Jalundhwala?", "facts": [["F3064"]], "pages": {"board": [2, 32]}},
+    {"id": "T04", "category": "text", "question": "What stake did Adani Defence Systems and Technologies acquire in Air Works India (Engineering)?", "facts": [["85.13"]], "pages": {"board": [11]}},
+    {"id": "T05", "category": "text", "question": "How many equity shares of Ambuja did the parent company receive under the ACL amalgamation scheme?", "facts": [["8700000"]], "pages": {"board": [11, 20]}},
+    {"id": "T06", "category": "text", "question": "How long is the ropeway planned between Sonprayag and Kedarnath?", "facts": [["12.9"]], "pages": {"press": [3], "presentation": [13]}},
+    {"id": "T07", "category": "text", "question": "How complete are the MEP works for phase II of the Hyderabad data center?", "facts": [["96%", "96 percent"]], "pages": {"press": [3], "presentation": [15]}},
+    {"id": "T08", "category": "text", "question": "Which title did AEL receive at the Transformance ESG Awards?", "facts": [["Great Indian ESG Organization of the Year"]], "pages": {"press": [3]}},
+    {"id": "T09", "category": "text", "question": "What score did Sustainalytics give AEL, and what was the previous score?", "facts": [["25.9"], ["28"]], "pages": {"presentation": [28]}},
+    {"id": "B01", "category": "table", "question": "What was the EBITDA of the Airports business in Q2 FY26?", "facts": [["1062"]], "pages": {"press": [2], "presentation": [23]}},
+    {"id": "B02", "category": "table", "question": "How many MW of solar modules did ANIL sell in H1 FY26?", "facts": [["2443"]], "pages": {"press": [2], "presentation": [14]}},
+    {"id": "B03", "category": "table", "question": "How many lane-kilometres of road were constructed in Q2 FY26, and what was the year-on-year change?", "facts": [["456.1"], ["153%"]], "pages": {"press": [2], "presentation": [19]}},
+    {"id": "B04", "category": "table", "question": "How much did the PEKB mine in Chhattisgarh dispatch in H1-26?", "facts": [["7.0"]], "pages": {"presentation": [20]}},
+    {"id": "B05", "category": "table", "question": "What was the total income of the ANIL ecosystem in H1 FY26?", "facts": [["7233"]], "pages": {"press": [2], "presentation": [3, 22]}},
+    {"id": "B06", "category": "table", "question": "What was the total debt of the Airport segment as at September 2025?", "facts": [["30053"]], "pages": {"presentation": [26]}},
+    {"id": "B07", "category": "table", "question": "What was AEL's external debt as at March 2024?", "facts": [["38035"]], "pages": {"presentation": [26]}},
+    {"id": "B08", "category": "table", "question": "What is the capacity of the Bhagalpur Waste Water project?", "facts": [["45"]], "pages": {"presentation": [31]}},
+    {"id": "R01", "category": "reasoning", "question": "By how many crore did Airports EBITDA increase from H1 FY25 to H1 FY26?", "facts": [["731"]], "pages": {"press": [2], "presentation": [22]}},
+    {"id": "R02", "category": "reasoning", "question": "In H1 FY26, how much higher was the total income of the ANIL ecosystem than that of Airports, in crore?", "facts": [["1351"]], "pages": {"press": [2], "presentation": [3, 22]}},
+    {"id": "R03", "category": "reasoning", "question": "Which mining service contract had the largest percentage fall in dispatch in H1-26, and by how much?", "facts": [["Kurmitar"], ["12%"]], "pages": {"presentation": [20]}},
+    {"id": "R04", "category": "reasoning", "question": "Which had the higher total debt as at September 2025: the Road segment or the Copper segment, and by how many crore?", "facts": [["Road"], ["5163"]], "pages": {"presentation": [26]}},
+    {"id": "U01", "category": "unanswerable", "question": "What is the email address of AEL's chief executive officer?"},
+    {"id": "U02", "category": "unanswerable", "question": "How many employees does Adani Enterprises have?"},
+    {"id": "U03", "category": "unanswerable", "question": "What share price target have analysts set for Adani Enterprises?"},
+    {"id": "U04", "category": "unanswerable", "question": "What was Tesla's revenue in the second quarter of 2025?"},
+    {"id": "U05", "category": "unanswerable", "question": "Who won the 2022 FIFA World Cup?"}
+  ]
+}
