@@ -62,7 +62,7 @@ if errorlevel 1 (
 start "" http://localhost:3000
 echo.
 echo Pramana is ready at http://localhost:3000
-echo To stop it, close the "Pramana backend" and "Pramana website" windows in the taskbar.
+echo To stop it, close the two small windows in the taskbar: "Pramana backend" and "next-server".
 echo This window closes by itself.
 ping -n 9 127.0.0.1 >nul
 exit /b 0
