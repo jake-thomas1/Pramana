@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
 import { callBackend, errorResponse } from '@/lib/backend'
 
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
-  const response = await callBackend(`/ingest/files/${encodeURIComponent(params.id)}/content`)
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const response = await callBackend(`/ingest/files/${encodeURIComponent(id)}/content`)
   if (!response.ok) return errorResponse(response)
 
   return new NextResponse(response.body, {

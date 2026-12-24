@@ -1,0 +1,7 @@
+# Builds the demo image on Google Cloud. See docs/deploy_demo.md.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: [DOCKER_BUILDKIT=1]
+    args: [build, -f, backend/Dockerfile, -t, $_IMAGE, .]
+images: [$_IMAGE]
+timeout: 1800s

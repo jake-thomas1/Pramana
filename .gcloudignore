@@ -1,0 +1,24 @@
+# Upload only what backend/Dockerfile needs. Uploaded documents, key files and
+# the local database never leave this computer.
+/*
+!/backend/
+/backend/*
+!/backend/Dockerfile
+!/backend/Dockerfile.dockerignore
+!/backend/requirements.lock
+!/backend/app/
+!/service/
+/service/*
+!/service/src/
+!/service/evals/
+!/service/storage/
+/service/storage/*
+!/service/storage/AEL_Earnings_Presentation_Q2-FY26_copy/
+!/service/storage/AEL_Press_Release_Q2_FY26_copy/
+!/service/storage/AELBoardoutcome041120251_copy/
+/service/src/powermind_rag/data/
+/service/src/powermind_rag/storage/
+__pycache__/
+.env
+.env.*
+.DS_Store

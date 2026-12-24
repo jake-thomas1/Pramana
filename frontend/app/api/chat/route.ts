@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { callBackend, errorResponse } from '@/lib/backend'
+import { callBackend, errorResponse, visitorHeaders } from '@/lib/backend'
+
+export const maxDuration = 300
 
 /** Answer a question from the selected documents. */
 export async function POST(request: NextRequest) {
@@ -10,7 +12,7 @@ export async function POST(request: NextRequest) {
 
   const response = await callBackend('/rag/ask', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...visitorHeaders(request) },
     body: JSON.stringify({ query: message, document_ids: documentIds }),
   })
   if (!response.ok) return errorResponse(response)

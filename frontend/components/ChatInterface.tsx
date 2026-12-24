@@ -9,6 +9,7 @@ import type { Citation, StoredChatMessage, UploadedSource } from '@/app/page'
 import AgentSteps, { type AgentStep } from './AgentSteps'
 import AnswerMarkdown from './AnswerMarkdown'
 import { LogoMark } from '@/components/Logo'
+import { isDemo } from '@/lib/demo'
 import ThemeToggle from './ThemeToggle'
 
 interface ChatInterfaceProps {
@@ -27,13 +28,20 @@ interface RetrievedChunk {
   metadata?: { chunk_label?: string }
 }
 
-const suggestions = [
+const suggestions = isDemo ? [
+  'What was the total EBITDA in H1 FY26?',
+  'What score did Sustainalytics give AEL, and what was the previous score?',
+  'How long is the ropeway planned between Sonprayag and Kedarnath?',
+] : [
   'Summarise the key points',
   'List the most important figures in a table',
   'What does this document say about risks?',
 ]
 
-const agentSuggestions = [
+const agentSuggestions = isDemo ? [
+  'What share of H1 FY26 EBITDA came from Airports?',
+  'How did the Airports EBITDA margin change between H1 FY25 and H1 FY26?',
+] : [
   'Which business grew fastest, and by how much?',
   'What share of the total came from the largest segment?',
   'Compare the two most recent periods and explain the change',
@@ -423,6 +431,7 @@ export default function ChatInterface({
             }}
             placeholder={isAgent ? 'Ask something that takes a few steps' : 'Ask about your documents'}
             aria-label="Your question"
+            maxLength={isDemo ? 500 : undefined}
             className="min-w-0 flex-1 resize-none bg-transparent pl-1 py-2 leading-6 text-ink placeholder:text-muted focus-visible:ring-0 focus-visible:ring-offset-0"
             rows={1}
           />

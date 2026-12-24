@@ -9,7 +9,7 @@ Pramana is an explainable multimodal RAG system for high-stakes document QA. It 
 
 The production pipeline lives in `service/src/powermind_rag` and is API-first by default: local embeddings, Mistral OCR, Gemini/NVIDIA VLM page understanding, Gemini CRAG relevance grading, and NVIDIA/Gemini final visual fallback.
 
-Pramana also runs as an MCP server. See the [MCP integration guide](docs/mcp_server.md) and [environment format](docs/env_format.md).
+Pramana also runs as an MCP server. See the [MCP integration guide](docs/mcp_server.md) and [environment format](docs/env_format.md). To put a safe public demo online, follow the [demo guide](docs/deploy_demo.md).
 
 ## What Pramana Does
 

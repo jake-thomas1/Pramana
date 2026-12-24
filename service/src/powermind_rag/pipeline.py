@@ -15,6 +15,8 @@ from powermind_rag.grounding import keep_supported
 from powermind_rag.llm import (
     ChatLLM,
     FallbackChatLLM,
+    GeminiToolLLM,
+    StandbyChatLLM,
     GeminiChatLLM,
     GroqChatLLM,
     NvidiaChatLLM,
@@ -827,6 +829,20 @@ QUERY:
                     model_name=self.config.nvidia_generation_model,
                     base_url=self.config.nvidia_vlm_base_url,
                 )
+            elif self.config.generation_provider == "nvidia_gemini":
+                self.generator = StandbyChatLLM(
+                    NvidiaChatLLM(
+                        api_key=self.config.nvidia_api_key,
+                        model_name=self.config.nvidia_generation_model,
+                        base_url=self.config.nvidia_vlm_base_url,
+                        timeout=40,
+                    ),
+                    GeminiChatLLM(
+                        api_key=self.config.gemini_api_keys,
+                        model_name=self.config.gemini_relevance_model,
+                    ),
+                    GeminiToolLLM(self.config.gemini_api_keys[0], self.config.gemini_relevance_model),
+                )
             elif self.config.generation_provider == "gemini":
                 self.generator = GeminiChatLLM(
                     api_key=self.config.gemini_api_keys,
@@ -834,12 +850,14 @@ QUERY:
                 )
             else:
                 raise RuntimeError(
-                    "Unsupported POWERMIND_GENERATION_PROVIDER. Use 'groq', 'openrouter', 'gemini', or 'nvidia'."
+                    "Unsupported POWERMIND_GENERATION_PROVIDER. Use 'groq', 'openrouter', 'gemini', 'nvidia', or 'nvidia_gemini'."
                 )
         return self.generator
 
-    def _agent_llm(self) -> NvidiaChatLLM:
-        """The agent needs native tool calls, which only the NVIDIA client supports here."""
+    def _agent_llm(self) -> NvidiaChatLLM | StandbyChatLLM:
+        """The agent needs native tool calls, which only these clients support."""
+        if self.config.generation_provider == "nvidia_gemini":
+            return self._generation_llm()
         return NvidiaChatLLM(
             api_key=self.config.nvidia_api_key,
             model_name=self.config.nvidia_generation_model,

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { LogoMark } from '@/components/Logo'
+import { isDemo } from '@/lib/demo'
 import { ArrowLeft, Check, CircleSlash, Loader2, Play, TriangleAlert, X } from 'lucide-react'
 import { toast } from 'sonner'
 import AnswerMarkdown from '@/components/AnswerMarkdown'
@@ -186,7 +187,7 @@ export default function EvalsPage() {
                 <div className="h-full rounded bg-accent transition-all" style={{ width: `${(data!.status.done / (data!.status.total || 1)) * 100}%` }} />
               </div>
             </div>
-          ) : (
+          ) : !isDemo && (
             <form className="flex w-full flex-wrap gap-2 lg:w-[27rem]" onSubmit={(event) => { event.preventDefault(); start() }}>
               <select value={suite} onChange={(event) => setSuite(event.target.value as Suite)} aria-label="Questions" className="h-10 min-w-0 flex-1 rounded-lg border bg-panel px-2 text-sm">
                 {Object.entries(suiteLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

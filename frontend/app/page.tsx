@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import ChatInterface from '@/components/ChatInterface'
 import SourcesPanel from '@/components/SourcesPanel'
 import type { AgentStep } from '@/components/AgentSteps'
+import { demoSources, isDemo } from '@/lib/demo'
 
 export interface UploadedSource {
   id: string
@@ -47,7 +48,7 @@ export interface ChatHistoryItem {
   messages: StoredChatMessage[]
 }
 
-const defaultSources: UploadedSource[] = [
+const defaultSources: UploadedSource[] = isDemo ? demoSources : [
   {
     id: 'default-ael-earnings-presentation',
     name: 'AEL_Earnings_Presentation_Q2-FY26_copy.pdf',
@@ -84,6 +85,11 @@ export default function Home() {
   useEffect(() => {
     // Phones start on the chat; the sources open over it
     if (window.innerWidth < 768) setIsSourcesOpen(false)
+  }, [])
+
+  useEffect(() => {
+    // The demo's backend sleeps when idle, so wake it while the visitor is reading
+    if (isDemo) fetch('/api/wake').catch(() => null)
   }, [])
 
   const closeSourcesOnPhone = () => {

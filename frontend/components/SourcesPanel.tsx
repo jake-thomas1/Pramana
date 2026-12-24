@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, Check, Eye, FilePlus2, Loader2, PanelLeftClose, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import Logo from '@/components/Logo'
+import { isDemo } from '@/lib/demo'
 import type { ChatHistoryItem, UploadedSource } from '@/app/page'
 
 interface SourcesPanelProps {
@@ -64,6 +65,7 @@ export default function SourcesPanel({
     visibleSources.length > 0 && visibleSources.every((source) => selectedSourceIds.includes(source.id))
 
   const refreshSources = useCallback(async () => {
+    if (isDemo) return
     const response = await fetch('/api/upload').catch(() => null)
     if (!response?.ok) return
 
@@ -135,6 +137,7 @@ export default function SourcesPanel({
   }
 
   const addFiles = (files: FileList | null) => {
+    if (isDemo) return
     Array.from(files ?? []).forEach((file) => {
       if (ACCEPTED_FILE.test(file.name)) uploadFile(file)
       else toast.error(`${file.name} is not a PDF, DOCX or TXT file`)
@@ -166,7 +169,7 @@ export default function SourcesPanel({
       className="flex h-full min-w-0 flex-col bg-panel"
       onDragOver={(event) => {
         event.preventDefault()
-        setIsDragging(true)
+        if (!isDemo) setIsDragging(true)
       }}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragging(false)
@@ -185,6 +188,12 @@ export default function SourcesPanel({
       </div>
 
       <div className="space-y-3 p-4">
+        {isDemo ? (
+          <p className="rounded-xl bg-accent/10 px-4 py-3 text-sm leading-6">
+            <span className="font-semibold">Public demo.</span> Ask about these three company reports. Uploads are off and
+            questions per day are limited. Questions go to NVIDIA and Google AI, so leave out anything private.
+          </p>
+        ) : (
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -195,6 +204,7 @@ export default function SourcesPanel({
           <FilePlus2 className="h-[18px] w-[18px]" />
           {isDragging ? 'Drop to add' : 'Add or drop files'}
         </button>
+        )}
         <input
           ref={inputRef}
           type="file"
@@ -278,9 +288,9 @@ export default function SourcesPanel({
                   <button type="button" onClick={() => onPreviewSource(source)} className="icon-button h-7 w-7" aria-label={`Preview ${source.name}`} title="Preview">
                     <Eye className="h-3.5 w-3.5" />
                   </button>
-                  <button type="button" onClick={() => removeSource(source.id)} className="icon-button h-7 w-7 hover:text-danger" aria-label={`Remove ${source.name} from the list`} title="Remove from list">
+                  {!isDemo && <button type="button" onClick={() => removeSource(source.id)} className="icon-button h-7 w-7 hover:text-danger" aria-label={`Remove ${source.name} from the list`} title="Remove from list">
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  </button>}
                 </span>
               </li>
             )

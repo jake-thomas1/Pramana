@@ -1,0 +1,15 @@
+# Send Docker only what backend/Dockerfile copies
+*
+!backend/requirements.lock
+!backend/app
+!service/src/powermind_rag
+!service/evals
+!service/storage/AEL_Earnings_Presentation_Q2-FY26_copy
+!service/storage/AEL_Press_Release_Q2_FY26_copy
+!service/storage/AELBoardoutcome041120251_copy
+service/src/powermind_rag/data
+service/src/powermind_rag/storage
+**/visual_records.json
+**/__pycache__
+**/.env*
+**/.DS_Store

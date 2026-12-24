@@ -1,0 +1,6 @@
+# What the backend image needs. The larger list in pyproject.toml is for local experiments.
+# Rebuild the lock file with:
+#   uv pip compile backend/requirements.in service/pyproject.toml --python-version 3.12 --python-platform linux -o backend/requirements.lock
+fastapi[standard]>=0.115.0
+sqlalchemy>=2.0
+python-dotenv>=1.0

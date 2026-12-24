@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from app import demo
 from app.dependencies import get_pipeline, get_pipeline_lock
 
 router = APIRouter(prefix="/evals", tags=["evals"])
@@ -79,6 +80,8 @@ def list_evals() -> dict[str, Any]:
 @router.post("/run", status_code=202)
 async def run_evals(request: RunRequest) -> dict[str, Any]:
     global _task
+    if demo.is_demo():
+        raise HTTPException(status_code=403, detail="Evaluations cannot be started from the demo.")
     if _state["running"]:
         raise HTTPException(status_code=409, detail="An evaluation is already running.")
     try:

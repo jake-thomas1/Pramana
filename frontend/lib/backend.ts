@@ -1,4 +1,6 @@
-import { NextResponse } from 'next/server'
+import { createHmac } from 'crypto'
+import { NextResponse, type NextRequest } from 'next/server'
+import { isDemo } from '@/lib/demo'
 
 const BACKEND_URL = (process.env.BACKEND_URL || 'http://127.0.0.1:8001').replace(/\/$/, '')
 
@@ -9,10 +11,23 @@ export async function callBackend(path: string, init?: RequestInit): Promise<Res
   } catch (error) {
     console.error(`Backend request to ${path} failed:`, error)
     return NextResponse.json(
-      { detail: `Cannot reach the backend at ${BACKEND_URL}. Is it running?` },
+      { detail: isDemo ? 'The demo is still waking up. Try again in a minute.' : `Cannot reach the backend at ${BACKEND_URL}. Is it running?` },
       { status: 503 }
     )
   }
+}
+
+/**
+ * Tell the demo's backend who is asking, so it can limit questions per visitor.
+ * The address is hashed with the demo key and never sent as it is. Vercel sets
+ * these headers itself, so visitors cannot fake them there.
+ */
+export function visitorHeaders(request: NextRequest): Record<string, string> {
+  const key = process.env.DEMO_KEY
+  if (!isDemo || !key) return {}
+  const address =
+    request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown'
+  return { 'X-Demo-Key': key, 'X-Visitor-Id': createHmac('sha256', key).update(address).digest('hex') }
 }
 
 /** Turn a failed backend response into the { error } shape the UI expects. */

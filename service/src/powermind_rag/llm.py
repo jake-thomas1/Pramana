@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import base64
 from io import BytesIO
 from pathlib import Path
-from typing import Protocol
+from collections.abc import Callable
+from typing import Protocol, TypeVar
 from urllib import parse, request
 from urllib.error import HTTPError, URLError
 
@@ -20,6 +22,9 @@ _SECRET = re.compile(r"nvapi-[\w-]+|AIza[\w-]+|(?<=key=)[^&\s\"']+")
 def redact_secrets(text: str) -> str:
     """Hide API keys that providers sometimes repeat in error messages."""
     return _SECRET.sub("[hidden]", text)
+
+
+T = TypeVar("T")
 
 
 class ChatLLM(Protocol):
@@ -266,12 +271,14 @@ class NvidiaChatLLM:
         api_key: str | None,
         model_name: str,
         base_url: str = "https://integrate.api.nvidia.com/v1",
+        timeout: int = 120,
     ):
         if not api_key:
             raise RuntimeError("NVIDIA_KEY, NVIDIA_API_KEY, or NVIDIA_NIM_API_KEY is required for NVIDIA generation.")
         self.api_key = api_key
         self.model_name = model_name
         self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
 
     def generate(self, system: str, user: str, max_new_tokens: int = 512) -> str:
         return self.generate_with_images(system, user, [], max_new_tokens)
@@ -327,7 +334,7 @@ class NvidiaChatLLM:
         )
         NVIDIA_RATE_LIMITER.wait()
         try:
-            with request.urlopen(req, timeout=120) as response:
+            with request.urlopen(req, timeout=self.timeout) as response:
                 data = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
@@ -463,6 +470,88 @@ class FallbackChatLLM:
         except Exception as exc:
             print(f"Primary VLM failed; using fallback. Reason: {type(exc).__name__}: {exc}", flush=True)
             return self.fallback.generate_with_images(system, user, image_paths, max_new_tokens)
+
+
+class GeminiToolLLM(NvidiaChatLLM):
+    """Gemini through its OpenAI-style address, for the agent's tool calls."""
+
+    def __init__(self, api_key: str, model_name: str, timeout: int = 60):
+        super().__init__(
+            api_key, model_name, "https://generativelanguage.googleapis.com/v1beta/openai", timeout=timeout
+        )
+
+    def chat(self, messages: list[dict], tools: list[dict], allow_tools: bool = True) -> dict:
+        payload = {
+            "model": self.model_name,
+            "messages": [self._signed(message) for message in messages],
+            "temperature": 0,
+            "max_tokens": 4096,
+        }
+        # Gemini still calls tools when tool_choice is "none", so leave them out instead
+        if allow_tools:
+            payload |= {"tools": tools, "tool_choice": "auto"}
+        return self._complete(payload)
+
+    @staticmethod
+    def _signed(message: dict) -> dict:
+        """Gemini wants its signature on every call; this is its documented stand-in for other models' calls."""
+        if not message.get("tool_calls"):
+            return message
+        stand_in = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+        return {**message, "tool_calls": [{"extra_content": stand_in, **call} for call in message["tool_calls"]]}
+
+
+# Seconds to wait before trying again: a per-minute limit, a briefly overloaded service, a dropped connection
+RETRY_WAITS = {"HTTP 429": 60, "HTTP 503": 5, "URLError": 5}
+
+
+def retry_when_busy(call: Callable[[], T]) -> T:
+    """Try once more when a free AI service says it is busy."""
+    try:
+        return call()
+    except RuntimeError as exc:
+        wait = next((seconds for code, seconds in RETRY_WAITS.items() if code in str(exc)), None)
+        if wait is None:
+            raise
+        print(f"Service busy, trying again in {wait} seconds.", flush=True)
+        time.sleep(wait)
+        return call()
+
+
+class StandbyChatLLM:
+    """Uses the primary model and switches to the standby while the primary is failing."""
+
+    PAUSE_SECONDS = 120
+
+    def __init__(self, primary: NvidiaChatLLM, standby: GeminiChatLLM, tool_standby: GeminiToolLLM | None = None):
+        self.primary = primary
+        self.standby = standby
+        self.tool_standby = tool_standby
+        self._paused_until = 0.0
+
+    def _switch(self, exc: Exception) -> None:
+        self._paused_until = time.monotonic() + self.PAUSE_SECONDS
+        print(f"Switching to the standby model. Reason: {redact_secrets(str(exc))[:300]}", flush=True)
+
+    def chat(self, messages: list[dict], tools: list[dict], allow_tools: bool = True) -> dict:
+        # A run that Gemini has joined stays there, because its calls carry Gemini's signatures
+        joined = any("extra_content" in call for message in messages for call in message.get("tool_calls") or [])
+        if not joined and time.monotonic() >= self._paused_until:
+            try:
+                return self.primary.chat(messages, tools, allow_tools)
+            except (RuntimeError, TimeoutError) as exc:
+                self._switch(exc)
+        return retry_when_busy(lambda: self.tool_standby.chat(messages, tools, allow_tools))
+
+    def generate(self, system: str, user: str, max_new_tokens: int = 512) -> str:
+        # One question can need many calls, so do not wait for the same failure each time
+        if time.monotonic() >= self._paused_until:
+            try:
+                return self.primary.generate(system, user, max_new_tokens)
+            except (RuntimeError, TimeoutError) as exc:
+                self._switch(exc)
+        # Without images this returns plain text; Gemini's generate() always returns JSON
+        return retry_when_busy(lambda: self.standby.generate_with_images(system, user, [], max_new_tokens))
 
 
 class PropositionChunker:
