@@ -10,6 +10,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
+UPLOAD_DIR = Path(__file__).resolve().parents[2] / "service" / "data" / "uploads"
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -81,8 +84,15 @@ class IngestedFile(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     @property
+    def path(self) -> Path:
+        """Where the file is now. The project folder may have moved since the upload."""
+        stored = Path(self.stored_path)
+        moved = UPLOAD_DIR / stored.name
+        return moved if moved.exists() else stored
+
+    @property
     def size(self) -> int | None:
         try:
-            return Path(self.stored_path).stat().st_size
+            return self.path.stat().st_size
         except OSError:
             return None

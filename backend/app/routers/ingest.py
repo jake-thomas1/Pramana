@@ -159,7 +159,7 @@ def get_file_content(file_id: str, db: Session = Depends(get_db)):
     if not record or record.size is None:
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(
-        record.stored_path,
+        record.path,
         filename=record.original_filename,
         content_disposition_type="inline",
     )
