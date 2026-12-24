@@ -11,6 +11,12 @@ The production pipeline lives in `service/src/powermind_rag` and is API-first by
 
 Pramana also runs as an MCP server. See the [MCP integration guide](docs/mcp_server.md) and [environment format](docs/env_format.md). To put a safe public demo online, follow the [demo guide](docs/deploy_demo.md).
 
+## Start It On Windows
+
+Once the Python environment and `service/.env` are set up, double-click
+[`start-pramana.cmd`](start-pramana.cmd). It starts the backend and the website and
+opens <http://localhost:3000>.
+
 ## What Pramana Does
 
 - Ingests PDF documents into local JSON records under `service/storage`.
